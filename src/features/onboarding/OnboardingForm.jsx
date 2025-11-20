@@ -5,19 +5,20 @@ import { useNavigate } from 'react-router-dom';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useAuth } from '../../context/AuthContext';
-import { generatePlan } from '../../services/planGenerator';
+import { generatePlan } from '../../utils/planGenerator';
 
 const validationSchema = Yup.object({
   weight: Yup.number().required('El peso es requerido').positive(),
   height: Yup.number().required('La altura es requerida').positive(),
   age: Yup.number().required('La edad es requerida').positive().integer(),
   gender: Yup.string().required('El género es requerido'),
+  activityLevel: Yup.string().required('El nivel de actividad es requerido'),
   goal: Yup.string().required('El objetivo es requerido'),
   location: Yup.string().required('El lugar es requerido'),
 });
 
 export default function OnboardingForm() {
-  const { currentUser } = useAuth();
+  const { currentUser, setHasPlan } = useAuth();
   const navigate = useNavigate();
 
   const formik = useFormik({
@@ -26,14 +27,20 @@ export default function OnboardingForm() {
       height: '',
       age: '',
       gender: 'male',
+      activityLevel: 'sedentary',
       goal: 'lose_fat',
       location: 'home',
     },
     validationSchema,
     onSubmit: async (values) => {
       try {
-        // 1. Generar el plan
-        const plan = generatePlan(values);
+        // 1. Generar el plan completo
+        const { macros, weeks } = generatePlan({
+          ...values,
+          weight: Number(values.weight),
+          height: Number(values.height),
+          age: Number(values.age)
+        });
 
         // 2. Guardar en Firestore
         await setDoc(doc(db, 'users', currentUser.uid), {
@@ -43,13 +50,16 @@ export default function OnboardingForm() {
             height: Number(values.height),
             age: Number(values.age),
           },
-          plan: plan,
-          createdAt: serverTimestamp(),
+          macros: macros,
+          plan: weeks,
+          hasPlan: true,
           currentWeek: 1,
-          currentDay: 1
+          currentDay: 1,
+          createdAt: serverTimestamp(),
         });
 
-        // 3. Redirigir al Dashboard
+        // 3. Actualizar contexto y redirigir
+        setHasPlan(true);
         navigate('/dashboard');
       } catch (error) {
         console.error("Error saving profile:", error);
@@ -132,6 +142,23 @@ export default function OnboardingForm() {
                 <option value="other">Otro</option>
               </select>
             </div>
+          </div>
+
+          {/* Nivel de Actividad */}
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-1">Nivel de Actividad</label>
+            <select
+              name="activityLevel"
+              onChange={formik.handleChange}
+              value={formik.values.activityLevel}
+              className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+            >
+              <option value="sedentary">Sedentario (Poco o nada de ejercicio)</option>
+              <option value="light">Ligero (Ejercicio 1-3 días/semana)</option>
+              <option value="moderate">Moderado (Ejercicio 3-5 días/semana)</option>
+              <option value="active">Activo (Ejercicio 6-7 días/semana)</option>
+              <option value="very_active">Muy Activo (Trabajo físico + entreno)</option>
+            </select>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

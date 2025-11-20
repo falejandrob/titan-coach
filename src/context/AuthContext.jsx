@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { auth } from '../services/firebase';
+import { auth, db } from '../services/firebase';
 import { 
   GoogleAuthProvider, 
   signInWithPopup, 
   signOut, 
   onAuthStateChanged 
 } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 
 const AuthContext = createContext();
 
@@ -15,6 +16,7 @@ export function useAuth() {
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
+  const [hasPlan, setHasPlan] = useState(false);
   const [loading, setLoading] = useState(true);
 
   function loginWithGoogle() {
@@ -27,8 +29,26 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
+      
+      if (user) {
+        // Verificar si el usuario ya tiene un plan
+        try {
+          const userDoc = await getDoc(doc(db, 'users', user.uid));
+          if (userDoc.exists() && userDoc.data().hasPlan) {
+            setHasPlan(true);
+          } else {
+            setHasPlan(false);
+          }
+        } catch (error) {
+          console.error("Error checking user plan:", error);
+          setHasPlan(false);
+        }
+      } else {
+        setHasPlan(false);
+      }
+      
       setLoading(false);
     });
 
@@ -37,8 +57,11 @@ export function AuthProvider({ children }) {
 
   const value = {
     currentUser,
+    hasPlan,
+    setHasPlan, // Exponemos esto para actualizarlo tras el onboarding
     loginWithGoogle,
-    logout
+    logout,
+    loading
   };
 
   return (
