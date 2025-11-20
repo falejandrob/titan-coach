@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, Search, Plus, X, Trash2, Flame } from 'lucide-react';
+import { Camera, Search, Plus, X, Trash2, Flame, Apple, TrendingUp, Droplet, ChefHat } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../services/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -20,6 +20,7 @@ export default function NutritionPage() {
   const [cameraError, setCameraError] = useState(null);
   const [videoStream, setVideoStream] = useState(null);
   const [showCamera, setShowCamera] = useState(false);
+  const [dailyGoals] = useState({ calories: 2500, protein: 198, carbs: 148, fat: 66 });
   const fileInputRef = useRef(null);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -261,6 +262,12 @@ export default function NutritionPage() {
   const categories = getCategories();
   const mealTypes = ['Desayuno', 'Almuerzo', 'Cena', 'Snack'];
 
+  // Calculate percentages for progress rings
+  const caloriesPercent = Math.min((totals.cal / dailyGoals.calories) * 100, 100);
+  const proteinPercent = Math.min((totals.p / dailyGoals.protein) * 100, 100);
+  const carbsPercent = Math.min((totals.c / dailyGoals.carbs) * 100, 100);
+  const fatPercent = Math.min((totals.f / dailyGoals.fat) * 100, 100);
+
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
       <header>
@@ -268,34 +275,59 @@ export default function NutritionPage() {
         <p className="text-gray-400">Registra tus comidas o usa la IA para analizar tu plato.</p>
       </header>
 
-      {/* Daily Summary */}
+      {/* Daily Summary - Enhanced with Circular Progress */}
       <div className="bg-gradient-to-r from-blue-900 to-indigo-900 rounded-xl p-6 border border-blue-800">
-        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+        <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
           <Flame className="w-5 h-5 text-orange-400" />
           Resumen del Día
         </h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="text-center">
-            <p className="text-sm text-blue-200">Calorías</p>
-            <p className="text-2xl font-bold text-white">{Math.round(totals.cal)}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-sm text-blue-200">Proteína</p>
-            <p className="text-2xl font-bold text-green-400">{Math.round(totals.p)}g</p>
-          </div>
-          <div className="text-center">
-            <p className="text-sm text-blue-200">Carbohidratos</p>
-            <p className="text-2xl font-bold text-yellow-400">{Math.round(totals.c)}g</p>
-          </div>
-          <div className="text-center">
-            <p className="text-sm text-blue-200">Grasas</p>
-            <p className="text-2xl font-bold text-red-400">{Math.round(totals.f)}g</p>
-          </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <CircularProgress 
+            label="Calorías" 
+            current={Math.round(totals.cal)} 
+            goal={dailyGoals.calories}
+            percent={caloriesPercent}
+            color="orange"
+            unit="kcal"
+          />
+          <CircularProgress 
+            label="Proteína" 
+            current={Math.round(totals.p)} 
+            goal={dailyGoals.protein}
+            percent={proteinPercent}
+            color="green"
+            unit="g"
+          />
+          <CircularProgress 
+            label="Carbohidratos" 
+            current={Math.round(totals.c)} 
+            goal={dailyGoals.carbs}
+            percent={carbsPercent}
+            color="yellow"
+            unit="g"
+          />
+          <CircularProgress 
+            label="Grasas" 
+            current={Math.round(totals.f)} 
+            goal={dailyGoals.fat}
+            percent={fatPercent}
+            color="red"
+            unit="g"
+          />
         </div>
+        
+        {/* Alert if exceeding */}
+        {(totals.f > dailyGoals.fat || totals.cal > dailyGoals.calories) && (
+          <div className="mt-4 p-3 bg-yellow-900/30 border border-yellow-700 rounded-lg">
+            <p className="text-yellow-300 text-sm font-medium">
+              ⚠️ ¡Cuidado! Has excedido tu objetivo diario
+            </p>
+          </div>
+        )}
       </div>
 
       {/* AI Camera Section */}
-      <div className="bg-gradient-to-r from-emerald-900 to-teal-900 rounded-2xl p-6 border border-emerald-800 relative overflow-hidden">
+      <div className="bg-gradient-to-r from-emerald-900 to-teal-900 rounded-2xl p-6 border border-emerald-800 relative overflow-hidden shadow-xl">
         <div className="relative z-10">
           <input 
             type="file" 
@@ -331,25 +363,31 @@ export default function NutritionPage() {
             </div>
           ) : !selectedImage ? (
             <>
-              <Camera className="w-12 h-12 text-emerald-400 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-white mb-2">Escanear Comida con IA</h2>
-              <p className="text-emerald-200 mb-4 max-w-md mx-auto">
+              <div className="flex justify-center mb-4">
+                <div className="p-4 bg-emerald-500/20 rounded-full animate-pulse">
+                  <Camera className="w-12 h-12 text-emerald-400" />
+                </div>
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2 text-center">Escanear Comida con IA</h2>
+              <p className="text-emerald-200 mb-4 max-w-md mx-auto text-center">
                 Toma una foto de tu plato y la IA calculará las calorías y macros automáticamente.
               </p>
               {cameraError && (
-                <p className="text-yellow-300 text-sm mb-4">{cameraError}</p>
+                <p className="text-yellow-300 text-sm mb-4 text-center">{cameraError}</p>
               )}
               <div className="flex gap-3 justify-center flex-wrap">
                 <button 
                   onClick={handleCameraClick}
-                  className="bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-6 rounded-full shadow-lg transition transform hover:scale-105"
+                  className="bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-8 rounded-full shadow-lg transition transform hover:scale-105 flex items-center gap-2"
                 >
+                  <Camera size={20} />
                   Abrir Cámara
                 </button>
                 <button 
                   onClick={() => fileInputRef.current?.click()}
-                  className="bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 px-6 rounded-full shadow-lg transition"
+                  className="bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 px-8 rounded-full shadow-lg transition flex items-center gap-2"
                 >
+                  <Apple size={20} />
                   Subir Foto
                 </button>
               </div>
@@ -489,8 +527,20 @@ export default function NutritionPage() {
           
           {consumedFoods.length === 0 ? (
             <div className="text-center py-12">
-              <p className="text-gray-400 mb-2">No has registrado alimentos hoy</p>
-              <p className="text-sm text-gray-500">Usa la cámara o busca alimentos para empezar</p>
+              <div className="mb-4">
+                <ChefHat className="w-16 h-16 text-gray-600 mx-auto mb-3" />
+              </div>
+              <p className="text-gray-300 text-lg font-semibold mb-2">
+                ¡Empieza registrando tu desayuno!
+              </p>
+              <p className="text-sm text-gray-500 mb-4">
+                Usa la cámara o busca alimentos para empezar a llevar un control
+              </p>
+              <div className="flex gap-2 justify-center flex-wrap text-sm">
+                <span className="px-3 py-1 bg-gray-700 rounded-full text-gray-400">🥚 Huevos</span>
+                <span className="px-3 py-1 bg-gray-700 rounded-full text-gray-400">🥛 Avena</span>
+                <span className="px-3 py-1 bg-gray-700 rounded-full text-gray-400">🍌 Fruta</span>
+              </div>
             </div>
           ) : (
             <div className="space-y-3 max-h-96 overflow-y-auto">
@@ -524,6 +574,69 @@ export default function NutritionPage() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// Circular Progress Component
+function CircularProgress({ label, current, goal, percent, color, unit }) {
+  const colorClasses = {
+    orange: 'text-orange-400',
+    green: 'text-green-400',
+    yellow: 'text-yellow-400',
+    red: 'text-red-400',
+    blue: 'text-blue-400'
+  };
+  
+  const strokeColors = {
+    orange: '#fb923c',
+    green: '#4ade80',
+    yellow: '#facc15',
+    red: '#f87171',
+    blue: '#60a5fa'
+  };
+  
+  const radius = 45;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (percent / 100) * circumference;
+  
+  return (
+    <div className="flex flex-col items-center">
+      <div className="relative w-28 h-28">
+        <svg className="transform -rotate-90 w-full h-full">
+          {/* Background circle */}
+          <circle
+            cx="56"
+            cy="56"
+            r={radius}
+            stroke="currentColor"
+            strokeWidth="8"
+            fill="none"
+            className="text-gray-700"
+          />
+          {/* Progress circle */}
+          <circle
+            cx="56"
+            cy="56"
+            r={radius}
+            stroke={strokeColors[color]}
+            strokeWidth="8"
+            fill="none"
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            className="transition-all duration-500"
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className={`text-2xl font-bold ${colorClasses[color]}`}>
+            {current}
+          </span>
+          <span className="text-xs text-gray-400">/ {goal}</span>
+        </div>
+      </div>
+      <p className="text-sm text-gray-300 mt-2 font-medium">{label}</p>
+      <p className="text-xs text-gray-500">{unit}</p>
     </div>
   );
 }
