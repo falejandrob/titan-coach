@@ -23,6 +23,18 @@ export default function DashboardPage() {
   const [showTipPopup, setShowTipPopup] = useState(true);
   const [currentWeekView, setCurrentWeekView] = useState(1);
 
+  // Daily tips - defined before any conditional returns
+  const dailyTips = [
+    "💪 Recuerda calentar antes de entrenar para evitar lesiones",
+    "🥤 Mantente hidratado durante todo el entrenamiento",
+    "😴 El descanso es tan importante como el ejercicio",
+    "🍗 Consume proteína después de entrenar para mejor recuperación",
+    "⏱️ Usa temporizadores para controlar tus descansos entre series",
+    "📹 Graba tus ejercicios para verificar tu técnica"
+  ];
+
+  const [currentTip] = useState(() => dailyTips[Math.floor(Math.random() * dailyTips.length)]);
+
   useEffect(() => {
     async function fetchData() {
       if (currentUser) {
@@ -146,17 +158,6 @@ export default function DashboardPage() {
     const total = day.exercises?.length || 0;
     return acc + (total > 0 ? (completed / total) * 100 : 0);
   }, 0) / currentWeekData?.days.length || 0;
-
-  const dailyTips = [
-    "💪 Recuerda calentar antes de entrenar para evitar lesiones",
-    "🥤 Mantente hidratado durante todo el entrenamiento",
-    "😴 El descanso es tan importante como el ejercicio",
-    "🍗 Consume proteína después de entrenar para mejor recuperación",
-    "⏱️ Usa temporizadores para controlar tus descansos entre series",
-    "📹 Graba tus ejercicios para verificar tu técnica"
-  ];
-
-  const [currentTip] = useState(() => dailyTips[Math.floor(Math.random() * dailyTips.length)]);
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
@@ -339,7 +340,6 @@ export default function DashboardPage() {
                           key={exIndex}
                           exercise={ex}
                           onToggle={() => handleToggleExercise(dayIndex, exIndex)}
-                          timerId={`${dayIndex}_${exIndex}`}
                           timer={exerciseTimers[`timer_${dayIndex}_${exIndex}`] || 60}
                           isRunning={isTimerRunning[`timer_${dayIndex}_${exIndex}`] || false}
                           onStartTimer={() => startTimer(`${dayIndex}_${exIndex}`, 60)}
@@ -499,7 +499,7 @@ function MacroCard({ title, value, color, icon, tooltip, bgColor, borderColor })
   );
 }
 
-function ExerciseCard({ exercise, onToggle, timerId, timer, isRunning, onStartTimer, onPauseTimer, onResetTimer, formatTime }) {
+function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPauseTimer, onResetTimer, formatTime }) {
   const [showDetails, setShowDetails] = useState(false);
 
   const getDifficultyColor = (name) => {
