@@ -1,8 +1,31 @@
-import React, { useState } from 'react';
-import { Camera, Search, Plus } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Camera, Search, Plus, X } from 'lucide-react';
 
 export default function NutritionPage() {
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedImage, setSelectedImage] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const handleCameraClick = () => {
+    fileInputRef.current.click();
+  };
+
+  const handleFileChange = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+      const imageUrl = URL.createObjectURL(file);
+      setSelectedImage(imageUrl);
+      // Aquí iría la lógica para enviar la imagen a la IA
+      console.log("Imagen seleccionada:", file);
+    }
+  };
+
+  const clearImage = () => {
+    setSelectedImage(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   // Mock Data para simular búsqueda
   const mockFoods = [
@@ -26,14 +49,49 @@ export default function NutritionPage() {
       {/* AI Camera Section */}
       <div className="bg-gradient-to-r from-emerald-900 to-teal-900 rounded-2xl p-8 border border-emerald-800 text-center relative overflow-hidden">
         <div className="relative z-10">
-          <Camera className="w-12 h-12 text-emerald-400 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-white mb-2">Escanear Comida con IA</h2>
-          <p className="text-emerald-200 mb-6 max-w-md mx-auto">
-            Sube una foto de tu plato y nuestra IA calculará las calorías y macros automáticamente.
-          </p>
-          <button className="bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-8 rounded-full shadow-lg transition transform hover:scale-105">
-            Abrir Cámara
-          </button>
+          <input 
+            type="file" 
+            accept="image/*" 
+            capture="environment" 
+            className="hidden" 
+            ref={fileInputRef}
+            onChange={handleFileChange}
+          />
+          
+          {!selectedImage ? (
+            <>
+              <Camera className="w-12 h-12 text-emerald-400 mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-white mb-2">Escanear Comida con IA</h2>
+              <p className="text-emerald-200 mb-6 max-w-md mx-auto">
+                Sube una foto de tu plato y nuestra IA calculará las calorías y macros automáticamente.
+              </p>
+              <button 
+                onClick={handleCameraClick}
+                className="bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-8 rounded-full shadow-lg transition transform hover:scale-105"
+              >
+                Abrir Cámara
+              </button>
+            </>
+          ) : (
+            <div className="max-w-sm mx-auto">
+              <div className="relative rounded-xl overflow-hidden shadow-2xl border-2 border-emerald-500 mb-4">
+                <img src={selectedImage} alt="Preview" className="w-full h-64 object-cover" />
+                <button 
+                  onClick={clearImage}
+                  className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white p-1 rounded-full transition"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <p className="text-emerald-200 mb-4">Analizando imagen...</p>
+              <button 
+                onClick={handleCameraClick}
+                className="text-sm text-emerald-400 hover:text-emerald-300 underline"
+              >
+                Tomar otra foto
+              </button>
+            </div>
+          )}
         </div>
         {/* Decorative circles */}
         <div className="absolute top-0 left-0 w-32 h-32 bg-emerald-500/10 rounded-full -translate-x-1/2 -translate-y-1/2"></div>
