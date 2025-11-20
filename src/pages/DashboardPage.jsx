@@ -3,10 +3,14 @@ import { useAuth } from '../context/AuthContext';
 import { db } from '../services/firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { 
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer 
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  AreaChart, Area
 } from 'recharts';
 import { 
-  Dumbbell, Flame, Utensils, Calendar, CheckCircle, Circle, Award, TrendingDown, Info, ChevronDown, ChevronUp
+  Dumbbell, Flame, Utensils, Calendar, CheckCircle, Circle,
+  ChevronDown, ChevronUp, Play, Pause, RotateCcw, Trophy,
+  Zap, Info, Clock, Target, Award, TrendingDown, ChevronLeft, ChevronRight,
+  Star, Heart, Activity, Video, HelpCircle
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -14,6 +18,22 @@ export default function DashboardPage() {
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expandedDay, setExpandedDay] = useState(null);
+  const [exerciseTimers, setExerciseTimers] = useState({});
+  const [isTimerRunning, setIsTimerRunning] = useState({});
+  const [showTipPopup, setShowTipPopup] = useState(true);
+  const [currentWeekView, setCurrentWeekView] = useState(1);
+
+  // Daily tips - defined before any conditional returns
+  const dailyTips = [
+    "💪 Recuerda calentar antes de entrenar para evitar lesiones",
+    "🥤 Mantente hidratado durante todo el entrenamiento",
+    "😴 El descanso es tan importante como el ejercicio",
+    "🍗 Consume proteína después de entrenar para mejor recuperación",
+    "⏱️ Usa temporizadores para controlar tus descansos entre series",
+    "📹 Graba tus ejercicios para verificar tu técnica"
+  ];
+
+  const [currentTip] = useState(() => dailyTips[Math.floor(Math.random() * dailyTips.length)]);
 
   useEffect(() => {
     async function fetchData() {
@@ -22,6 +42,7 @@ export default function DashboardPage() {
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           setUserData(docSnap.data());
+          setCurrentWeekView(docSnap.data().currentWeek || 1);
         }
       }
       setLoading(false);
@@ -33,173 +54,325 @@ export default function DashboardPage() {
     if (!userData) return;
 
     const newPlan = [...userData.plan];
-    const currentWeek = userData.currentWeek - 1; // 0-indexed
+    const currentWeek = currentWeekView - 1;
     const day = newPlan[currentWeek].days[dayIndex];
     
-    // Toggle completed status
     day.exercises[exerciseIndex].completed = !day.exercises[exerciseIndex].completed;
 
-    // Optimistic update
     setUserData({ ...userData, plan: newPlan });
 
-    // Save to Firestore
     try {
       await updateDoc(doc(db, 'users', currentUser.uid), {
         plan: newPlan
       });
     } catch (error) {
       console.error("Error updating exercise:", error);
-      // Revert if error (optional implementation)
+    }
+  };
+
+  const toggleDayExpand = (dayIndex) => {
+    setExpandedDay(expandedDay === dayIndex ? null : dayIndex);
+  };
+
+  const startTimer = (exerciseId, duration = 60) => {
+    const timerId = `timer_${exerciseId}`;
+    setExerciseTimers(prev => ({ ...prev, [timerId]: duration }));
+    setIsTimerRunning(prev => ({ ...prev, [timerId]: true }));
+
+    const interval = setInterval(() => {
+      setExerciseTimers(prev => {
+        const newTime = (prev[timerId] || 0) - 1;
+        if (newTime <= 0) {
+          clearInterval(interval);
+          setIsTimerRunning(p => ({ ...p, [timerId]: false }));
+          return { ...prev, [timerId]: 0 };
+        }
+        return { ...prev, [timerId]: newTime };
+      });
+    }, 1000);
+  };
+
+  const pauseTimer = (exerciseId) => {
+    const timerId = `timer_${exerciseId}`;
+    setIsTimerRunning(prev => ({ ...prev, [timerId]: false }));
+  };
+
+  const resetTimer = (exerciseId, duration = 60) => {
+    const timerId = `timer_${exerciseId}`;
+    setExerciseTimers(prev => ({ ...prev, [timerId]: duration }));
+    setIsTimerRunning(prev => ({ ...prev, [timerId]: false }));
+  };
+
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // Calculate streak
+  const calculateStreak = () => {
+    if (!userData?.plan) return 0;
+    let streak = 0;
+    for (const week of userData.plan) {
+      for (const day of week.days) {
+        if (!day.isRest && day.exercises) {
+          const allCompleted = day.exercises.every(ex => ex.completed);
+          if (allCompleted) streak++;
+          else break;
+        }
+      }
+    }
+    return streak;
+  };
+
+  const changeWeek = (direction) => {
+    const maxWeek = userData?.plan?.length || 10;
+    if (direction === 'prev' && currentWeekView > 1) {
+      setCurrentWeekView(currentWeekView - 1);
+    } else if (direction === 'next' && currentWeekView < maxWeek) {
+      setCurrentWeekView(currentWeekView + 1);
     }
   };
 
   if (loading) return <div className="text-white text-center mt-20">Cargando tu panel...</div>;
   if (!userData) return <div className="text-white text-center mt-20">No se encontraron datos.</div>;
 
-  const { profile, macros, plan, currentWeek } = userData;
-  const currentWeekData = plan[currentWeek - 1];
+  const { profile, macros, plan } = userData;
+  const currentWeekData = plan[currentWeekView - 1];
+  const streak = calculateStreak();
+  const firstName = currentUser?.displayName?.split(' ')[0] || 'Titán';
   
-  // Datos simulados para el gráfico de progreso
+  // Enhanced progress data with more weeks
   const progressData = [
-    { name: 'Sem 1', peso: profile.weight },
-    { name: 'Sem 2', peso: profile.weight - 0.5 },
-    { name: 'Sem 3', peso: profile.weight - 1.2 },
-    { name: 'Sem 4', peso: profile.weight - 1.8 },
+    { name: 'Sem 1', peso: profile.weight, calorias: macros.calories - 100 },
+    { name: 'Sem 2', peso: profile.weight - 0.5, calorias: macros.calories - 150 },
+    { name: 'Sem 3', peso: profile.weight - 1.2, calorias: macros.calories - 200 },
+    { name: 'Sem 4', peso: profile.weight - 1.8, calorias: macros.calories - 250 },
+    { name: 'Sem 5', peso: profile.weight - 2.5, calorias: macros.calories - 300 },
   ];
 
+  // Calculate weekly completion
+  const weeklyCompletion = currentWeekData?.days.reduce((acc, day) => {
+    if (day.isRest) return acc;
+    const completed = day.exercises?.filter(ex => ex.completed).length || 0;
+    const total = day.exercises?.length || 0;
+    return acc + (total > 0 ? (completed / total) * 100 : 0);
+  }, 0) / currentWeekData?.days.length || 0;
+
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-8">
-      {/* Header - Enhanced */}
-      <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-3 mb-2">
-            <h1 className="text-3xl font-bold text-white">Hola, Titán</h1>
-            <span className="px-3 py-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs font-bold rounded-full flex items-center gap-1">
-              <Award size={14} />
-              Semana {currentWeek}/10
-            </span>
+    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
+      {/* Enhanced Header with Progress Badge */}
+      <header className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl p-6 shadow-xl border border-blue-500">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-3xl font-black text-white mb-2 flex items-center gap-3">
+              <Zap className="w-8 h-8 text-yellow-300" />
+              Hola, {firstName}
+            </h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-3 py-1.5 bg-white/20 backdrop-blur-sm text-white text-sm font-bold rounded-full border border-white/30">
+                📅 Semana {currentWeekView} de {plan.length}
+              </span>
+              <span className="px-3 py-1.5 bg-orange-500/90 text-white text-sm font-bold rounded-full border border-orange-400">
+                🎯 {profile.goal === 'lose_fat' ? 'Perder Grasa' : 'Ganar Músculo'}
+              </span>
+              {streak > 0 && (
+                <span className="px-3 py-1.5 bg-emerald-500/90 text-white text-sm font-bold rounded-full border border-emerald-400 flex items-center gap-1">
+                  <Flame className="w-4 h-4" />
+                  {streak} días seguidos
+                </span>
+              )}
+            </div>
           </div>
-          <p className="text-gray-400 flex items-center gap-2">
-            <TrendingDown size={16} className="text-emerald-400" />
-            Objetivo: {profile.goal === 'lose_fat' ? 'Perder Grasa' : 'Ganar Músculo'}
-          </p>
-        </div>
-        <div className="bg-gradient-to-br from-orange-900/50 to-red-900/50 p-4 rounded-xl border border-orange-800 flex items-center gap-3 shadow-lg">
-          <div className="text-right">
-            <p className="text-xs text-orange-200">Calorías Diarias</p>
-            <p className="text-2xl font-bold text-orange-400">{macros.calories} kcal</p>
+          <div className="bg-white/10 backdrop-blur-sm p-4 rounded-xl border border-white/20 text-center">
+            <p className="text-xs text-blue-100 mb-1">Progreso Semanal</p>
+            <p className="text-3xl font-black text-white">{Math.round(weeklyCompletion)}%</p>
           </div>
-          <Flame className="text-orange-500 w-8 h-8" />
         </div>
       </header>
 
-      {/* Macros Cards - Enhanced with tooltips */}
+      {/* Tip of the Day Popup */}
+      {showTipPopup && (
+        <div className="bg-gradient-to-r from-indigo-900/50 to-blue-900/50 rounded-xl p-4 border border-indigo-700 flex items-start gap-3 shadow-lg">
+          <div className="p-2 bg-blue-500/20 rounded-lg">
+            <HelpCircle className="w-6 h-6 text-blue-400" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-white font-bold mb-1">Consejo del Día</h3>
+            <p className="text-blue-200 text-sm">{currentTip}</p>
+          </div>
+          <button
+            onClick={() => setShowTipPopup(false)}
+            className="text-gray-400 hover:text-white transition"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Enhanced Macros Cards with Tooltips */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <MacroCard 
           title="Proteína" 
           value={`${macros.protein}g`} 
           color="text-blue-400" 
           icon={<Dumbbell />}
-          tooltip="Esencial para construir y reparar músculos"
+          tooltip="Esencial para construir y reparar músculo. Consume después del entrenamiento."
+          bgColor="from-blue-900/30 to-blue-800/30"
+          borderColor="border-blue-800"
         />
         <MacroCard 
           title="Carbohidratos" 
           value={`${macros.carbs}g`} 
           color="text-yellow-400" 
           icon={<Utensils />}
-          tooltip="Tu principal fuente de energía para entrenar"
+          tooltip="Tu principal fuente de energía. Consume antes del entrenamiento."
+          bgColor="from-yellow-900/30 to-yellow-800/30"
+          borderColor="border-yellow-800"
         />
         <MacroCard 
           title="Grasas" 
           value={`${macros.fat}g`} 
           color="text-red-400" 
           icon={<Flame />}
-          tooltip="Necesarias para hormonas y absorción de vitaminas"
+          tooltip="Importante para hormonas y absorción de vitaminas. Prefiere grasas saludables."
+          bgColor="from-red-900/30 to-red-800/30"
+          borderColor="border-red-800"
         />
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* Workout Section (2 cols) */}
         <div className="lg:col-span-2 space-y-6">
-          <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-            <Calendar className="w-6 h-6 text-blue-500" />
-            Tu Semana
-          </h2>
-          
-          <div className="space-y-4">
-            {currentWeekData.days.map((day, dayIndex) => {
-              const isExpanded = expandedDay === dayIndex;
-              return (
-                <div key={dayIndex} className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden transition-all hover:border-gray-600">
-                  <div 
-                    className="flex justify-between items-center p-5 cursor-pointer"
-                    onClick={() => setExpandedDay(isExpanded ? null : dayIndex)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-lg font-semibold text-white">{day.dayName}</h3>
-                      {day.isRest && <span className="text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">Descanso</span>}
+          {/* Week Navigation */}
+          <div className="flex items-center justify-between bg-gray-800 rounded-xl p-4 border border-gray-700">
+            <button
+              onClick={() => changeWeek('prev')}
+              disabled={currentWeekView === 1}
+              className="p-2 bg-gray-700 hover:bg-gray-600 rounded-lg disabled:opacity-30 disabled:cursor-not-allowed transition"
+            >
+              <ChevronLeft className="w-5 h-5 text-white" />
+            </button>
+            <h2 className="text-xl font-bold text-white flex items-center gap-2">
+              <Calendar className="w-6 h-6 text-blue-500" />
+              Semana {currentWeekView}
+            </h2>
+            <button
+              onClick={() => changeWeek('next')}
+              disabled={currentWeekView === plan.length}
+              className="p-2 bg-gray-700 hover:bg-gray-600 rounded-lg disabled:opacity-30 disabled:cursor-not-allowed transition"
+            >
+              <ChevronRight className="w-5 h-5 text-white" />
+            </button>
+          </div>
+
+          {/* Interactive Calendar View */}
+          <div className="space-y-3">
+            {currentWeekData.days.map((day, dayIndex) => (
+              <div 
+                key={dayIndex} 
+                className={`bg-gray-800 rounded-xl border transition-all ${
+                  expandedDay === dayIndex ? 'border-blue-600 shadow-lg' : 'border-gray-700'
+                }`}
+              >
+                <div 
+                  onClick={() => toggleDayExpand(dayIndex)}
+                  className="flex justify-between items-center p-5 cursor-pointer hover:bg-gray-700/50 transition rounded-t-xl"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold ${
+                      day.isRest 
+                        ? 'bg-gray-700 text-gray-400' 
+                        : day.exercises?.every(ex => ex.completed)
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-blue-600 text-white'
+                    }`}>
+                      {dayIndex + 1}
                     </div>
-                    {!day.isRest && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm text-gray-400">{day.exercises.length} ejercicios</span>
-                        {isExpanded ? <ChevronUp size={20} className="text-gray-400" /> : <ChevronDown size={20} className="text-gray-400" />}
-                      </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-white">{day.dayName}</h3>
+                      {!day.isRest && (
+                        <p className="text-sm text-gray-400">
+                          {day.exercises?.filter(ex => ex.completed).length || 0} / {day.exercises?.length || 0} ejercicios
+                        </p>
+                      )}
+                      {day.isRest && (
+                        <p className="text-sm text-gray-400 italic">Día de recuperación</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!day.isRest && day.exercises?.every(ex => ex.completed) && (
+                      <CheckCircle className="w-6 h-6 text-emerald-500" />
+                    )}
+                    {expandedDay === dayIndex ? (
+                      <ChevronUp className="w-6 h-6 text-gray-400" />
+                    ) : (
+                      <ChevronDown className="w-6 h-6 text-gray-400" />
                     )}
                   </div>
-
-                  {isExpanded && !day.isRest && (
-                    <div className="px-5 pb-5 space-y-3 animate-fadeIn">
-                      {day.exercises.map((ex, exIndex) => (
-                        <div 
-                          key={exIndex} 
-                          onClick={() => handleToggleExercise(dayIndex, exIndex)}
-                          className={`flex items-center justify-between p-4 rounded-lg cursor-pointer transition-all ${
-                            ex.completed ? 'bg-emerald-900/20 border border-emerald-800' : 'bg-gray-700/50 hover:bg-gray-700 border border-transparent'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 flex-1">
-                            {ex.completed ? (
-                              <CheckCircle className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                            ) : (
-                              <Circle className="w-5 h-5 text-gray-500 flex-shrink-0" />
-                            )}
-                            <div className="flex-1">
-                              <p className={`font-medium ${ex.completed ? 'text-gray-400 line-through' : 'text-white'}`}>
-                                {ex.name}
-                              </p>
-                              <p className="text-xs text-gray-400">{ex.sets} series x {ex.reps} reps</p>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {isExpanded && day.isRest && (
-                    <div className="px-5 pb-5">
-                      <p className="text-gray-500 text-sm italic">
-                        Recupérate para mañana. Considera una caminata ligera de 30 minutos.
-                      </p>
-                    </div>
-                  )}
                 </div>
-              );
-            })}
+
+                {expandedDay === dayIndex && (
+                  <div className="p-5 pt-0 space-y-3 animate-fadeIn">
+                    {day.isRest ? (
+                      <div className="bg-gradient-to-r from-gray-700/30 to-gray-600/30 rounded-lg p-6 text-center border border-gray-700">
+                        <Activity className="w-12 h-12 text-blue-400 mx-auto mb-3" />
+                        <p className="text-gray-300 font-medium mb-2">Día de Descanso Activo</p>
+                        <p className="text-sm text-gray-400 mb-4">Recupérate para mañana. Actividades sugeridas:</p>
+                        <div className="flex flex-wrap gap-2 justify-center">
+                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                            🚶 Caminata 30 min
+                          </span>
+                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                            🧘 Yoga o Estiramiento
+                          </span>
+                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                            🏊 Natación ligera
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      day.exercises?.map((ex, exIndex) => (
+                        <ExerciseCard
+                          key={exIndex}
+                          exercise={ex}
+                          onToggle={() => handleToggleExercise(dayIndex, exIndex)}
+                          timer={exerciseTimers[`timer_${dayIndex}_${exIndex}`] || 60}
+                          isRunning={isTimerRunning[`timer_${dayIndex}_${exIndex}`] || false}
+                          onStartTimer={() => startTimer(`${dayIndex}_${exIndex}`, 60)}
+                          onPauseTimer={() => pauseTimer(`${dayIndex}_${exIndex}`)}
+                          onResetTimer={() => resetTimer(`${dayIndex}_${exIndex}`, 60)}
+                          formatTime={formatTime}
+                        />
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Sidebar (Progress & Stats) */}
+        {/* Sidebar (Progress & Achievements) */}
         <div className="space-y-6">
+          {/* Enhanced Progress Chart */}
           <div className="bg-gray-800 rounded-xl p-6 border border-gray-700 shadow-lg">
             <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-              <TrendingDown className="text-blue-400" />
+              <TrendingDown className="w-6 h-6 text-blue-400" />
               Progreso de Peso
             </h3>
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={progressData}>
+                <AreaChart data={progressData}>
+                  <defs>
+                    <linearGradient id="colorPeso" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8}/>
+                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                   <XAxis dataKey="name" stroke="#9CA3AF" style={{ fontSize: '12px' }} />
                   <YAxis stroke="#9CA3AF" style={{ fontSize: '12px' }} />
@@ -216,67 +389,246 @@ export default function DashboardPage() {
                     dot={{ r: 5, fill: '#3B82F6', strokeWidth: 2, stroke: '#1F2937' }} 
                     activeDot={{ r: 7 }}
                   />
-                </LineChart>
+                  <Area 
+                    type="monotone" 
+                    dataKey="peso" 
+                    stroke="#3B82F6" 
+                    fillOpacity={1} 
+                    fill="url(#colorPeso)" 
+                    strokeWidth={3}
+                  />
+                </AreaChart>
               </ResponsiveContainer>
             </div>
-            <p className="text-xs text-gray-500 mt-2 text-center">
-              Tendencia: {profile.goal === 'lose_fat' ? '↓ Perdiendo peso' : '↑ Ganando músculo'}
-            </p>
+            <div className="mt-4 p-3 bg-blue-900/20 rounded-lg border border-blue-800">
+              <p className="text-sm text-blue-300 text-center">
+                📉 Pérdida total: <span className="font-bold">{Math.abs(progressData[progressData.length - 1].peso - progressData[0].peso).toFixed(1)} kg</span>
+              </p>
+            </div>
           </div>
 
-          {/* Achievements Section */}
+          {/* Achievements & Rewards */}
           <div className="bg-gradient-to-br from-purple-900/50 to-pink-900/50 rounded-xl p-6 border border-purple-800 shadow-lg">
             <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-              <Award className="text-yellow-400" />
-              Logros Recientes
+              <Trophy className="w-6 h-6 text-yellow-400" />
+              Logros y Recompensas
             </h3>
             <div className="space-y-3">
-              <div className="flex items-center gap-3 p-3 bg-gray-800/50 rounded-lg">
-                <div className="text-2xl">🔥</div>
-                <div>
-                  <p className="text-white font-medium text-sm">Racha de 3 días</p>
-                  <p className="text-gray-400 text-xs">¡Sigue así!</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 p-3 bg-gray-800/50 rounded-lg">
-                <div className="text-2xl">💪</div>
-                <div>
-                  <p className="text-white font-medium text-sm">20 ejercicios completados</p>
-                  <p className="text-gray-400 text-xs">Esta semana</p>
+              {streak >= 5 && (
+                <AchievementBadge
+                  icon="🔥"
+                  title="Racha de Fuego"
+                  description={`${streak} días consecutivos`}
+                  color="from-orange-600 to-red-600"
+                />
+              )}
+              {weeklyCompletion >= 80 && (
+                <AchievementBadge
+                  icon="⭐"
+                  title="Estrella Semanal"
+                  description="80%+ completado esta semana"
+                  color="from-yellow-600 to-orange-600"
+                />
+              )}
+              <AchievementBadge
+                icon="💪"
+                title="Novato Titán"
+                description="Completaste tu primera semana"
+                color="from-blue-600 to-indigo-600"
+                locked={currentWeekView < 2}
+              />
+              <AchievementBadge
+                icon="👑"
+                title="Maestro Titán"
+                description="10 semanas completadas"
+                color="from-purple-600 to-pink-600"
+                locked={currentWeekView < 10}
+              />
+            </div>
+            <div className="mt-4 pt-4 border-t border-purple-700">
+              <p className="text-sm text-purple-200 text-center">
+                ¡Sigue entrenando para desbloquear más logros! 🏆
+              </p>
+            </div>
+          </div>
+
+          {/* Calorie Tracking Mini Card */}
+          <div className="bg-gradient-to-br from-orange-900/50 to-red-900/50 rounded-xl p-6 border border-orange-800 shadow-lg">
+            <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
+              <Flame className="w-6 h-6 text-orange-400" />
+              Meta Calórica
+            </h3>
+            <div className="text-center">
+              <p className="text-4xl font-black text-orange-400 mb-2">{macros.calories}</p>
+              <p className="text-sm text-orange-200">kcal / día</p>
+              <div className="mt-4 p-3 bg-gray-800/50 rounded-lg">
+                <p className="text-xs text-gray-400 mb-1">Tendencia semanal</p>
+                <div className="flex items-center justify-center gap-2">
+                  <TrendingDown className="w-4 h-4 text-emerald-400" />
+                  <span className="text-emerald-400 font-bold">-250 kcal</span>
                 </div>
               </div>
             </div>
           </div>
-
-          <div className="bg-gradient-to-br from-blue-900 to-indigo-900 rounded-xl p-6 border border-blue-800 shadow-lg">
-            <h3 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
-              <Info className="text-blue-300" />
-              Consejo del Día
-            </h3>
-            <p className="text-blue-200 text-sm">
-              "La consistencia vence a la intensidad. Recuerda calentar antes de entrenar y no te saltes el día de pierna."
-            </p>
-          </div>
         </div>
-
       </div>
     </div>
   );
 }
 
-function MacroCard({ title, value, color, icon, tooltip }) {
+function MacroCard({ title, value, color, icon, tooltip, bgColor, borderColor }) {
+  const [showTooltip, setShowTooltip] = useState(false);
+
   return (
-    <div className="bg-gray-800 p-5 rounded-xl border border-gray-700 flex items-center justify-between hover:border-gray-600 transition shadow-lg group" title={tooltip}>
-      <div>
-        <p className="text-gray-400 text-sm flex items-center gap-2">
-          {title}
-          <Info size={14} className="text-gray-600 opacity-0 group-hover:opacity-100 transition" />
-        </p>
-        <p className={`text-2xl font-bold ${color}`}>{value}</p>
+    <div className={`bg-gradient-to-br ${bgColor} p-5 rounded-xl border ${borderColor} shadow-lg relative`}>
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <p className="text-gray-300 text-sm font-medium">{title}</p>
+            <button
+              onMouseEnter={() => setShowTooltip(true)}
+              onMouseLeave={() => setShowTooltip(false)}
+              className="text-gray-500 hover:text-gray-300 transition"
+            >
+              <Info size={14} />
+            </button>
+          </div>
+          <p className={`text-3xl font-black ${color}`}>{value}</p>
+        </div>
+        <div className={`p-3 rounded-xl bg-gray-800/50 ${color}`}>
+          {React.cloneElement(icon, { size: 28 })}
+        </div>
       </div>
-      <div className={`p-3 rounded-lg bg-gray-700/50 ${color}`}>
-        {React.cloneElement(icon, { size: 24 })}
+      {showTooltip && (
+        <div className="absolute top-full left-0 right-0 mt-2 p-3 bg-gray-900 border border-gray-700 rounded-lg shadow-xl z-10 text-xs text-gray-300">
+          {tooltip}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPauseTimer, onResetTimer, formatTime }) {
+  const [showDetails, setShowDetails] = useState(false);
+
+  const getDifficultyColor = (name) => {
+    if (name.toLowerCase().includes('push') || name.toLowerCase().includes('pull')) return 'text-orange-400';
+    if (name.toLowerCase().includes('squat') || name.toLowerCase().includes('lunge')) return 'text-red-400';
+    return 'text-blue-400';
+  };
+
+  return (
+    <div className={`rounded-lg border transition-all ${
+      exercise.completed 
+        ? 'bg-emerald-900/20 border-emerald-800' 
+        : 'bg-gray-700/50 hover:bg-gray-700 border-gray-700'
+    }`}>
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <button
+            onClick={onToggle}
+            className="flex-shrink-0 mt-1"
+          >
+            {exercise.completed ? (
+              <CheckCircle className="w-6 h-6 text-emerald-500" />
+            ) : (
+              <Circle className="w-6 h-6 text-gray-500 hover:text-gray-400 transition" />
+            )}
+          </button>
+          
+          <div className="flex-1">
+            <div className="flex items-start justify-between mb-2">
+              <div>
+                <p className={`font-bold ${exercise.completed ? 'text-gray-400 line-through' : 'text-white'} ${getDifficultyColor(exercise.name)}`}>
+                  {exercise.name}
+                </p>
+                <p className="text-sm text-gray-400 mt-1">
+                  <span className="inline-flex items-center gap-1">
+                    <Dumbbell size={14} />
+                    {exercise.sets} series × {exercise.reps} reps
+                  </span>
+                </p>
+              </div>
+              <button
+                onClick={() => setShowDetails(!showDetails)}
+                className="text-gray-400 hover:text-white transition"
+              >
+                <Info size={18} />
+              </button>
+            </div>
+
+            {/* Timer Controls */}
+            <div className="flex items-center gap-2 mt-3">
+              <div className="flex items-center gap-2 bg-gray-800 rounded-lg px-3 py-1.5">
+                <Clock size={14} className="text-blue-400" />
+                <span className="text-white font-mono font-bold text-sm">{formatTime(timer)}</span>
+              </div>
+              <button
+                onClick={isRunning ? onPauseTimer : onStartTimer}
+                className="p-1.5 bg-blue-600 hover:bg-blue-500 rounded text-white transition"
+                title={isRunning ? "Pausar" : "Iniciar"}
+              >
+                {isRunning ? <Pause size={16} /> : <Play size={16} />}
+              </button>
+              <button
+                onClick={onResetTimer}
+                className="p-1.5 bg-gray-700 hover:bg-gray-600 rounded text-white transition"
+                title="Reiniciar"
+              >
+                <RotateCcw size={16} />
+              </button>
+              <button
+                className="ml-auto p-1.5 bg-purple-600 hover:bg-purple-500 rounded text-white transition"
+                title="Ver video"
+              >
+                <Video size={16} />
+              </button>
+            </div>
+
+            {/* Exercise Details */}
+            {showDetails && (
+              <div className="mt-3 p-3 bg-gray-800/50 rounded-lg border border-gray-700 text-sm space-y-2">
+                <div>
+                  <p className="text-gray-400 font-semibold mb-1">Descripción:</p>
+                  <p className="text-gray-300">
+                    Ejercicio enfocado en {exercise.name.includes('Push') ? 'empuje' : exercise.name.includes('Pull') ? 'jalón' : 'piernas'}.
+                    Mantén una buena forma durante todo el movimiento.
+                  </p>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-semibold mb-1">Nivel:</p>
+                  <span className="inline-block px-2 py-1 bg-orange-900/30 text-orange-400 rounded text-xs border border-orange-800">
+                    Intermedio
+                  </span>
+                </div>
+                <div>
+                  <p className="text-gray-400 font-semibold mb-1">Modificaciones:</p>
+                  <p className="text-xs text-gray-400">
+                    <span className="text-green-400">Principiante:</span> Reduce las repeticiones a {Math.floor(exercise.reps * 0.7)}
+                    <br />
+                    <span className="text-red-400">Avanzado:</span> Aumenta a {exercise.reps + 5} reps o añade peso
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function AchievementBadge({ icon, title, description, color, locked = false }) {
+  return (
+    <div className={`flex items-center gap-3 p-3 bg-gradient-to-r ${color} rounded-lg border ${
+      locked ? 'opacity-40 border-gray-700' : 'border-white/20'
+    }`}>
+      <div className="text-3xl">{locked ? '🔒' : icon}</div>
+      <div className="flex-1">
+        <p className="text-white font-bold text-sm">{title}</p>
+        <p className="text-white/80 text-xs">{description}</p>
+      </div>
+      {!locked && <Star className="w-5 h-5 text-yellow-300" />}
     </div>
   );
 }
