@@ -36,7 +36,7 @@ export function generatePlan(userProfile) {
 
     // Estructura de la semana (Ejemplo: Lunes, Miércoles, Viernes)
     // Progresión simple: Aumentar volumen o intensidad cada 2 semanas
-    const intensityModifier = Math.floor((w - 1) / 2); 
+    // const intensityModifier = Math.floor((w - 1) / 2); // Reserved for future use
     
     const daysStructure = [
       { name: 'Día 1: Empuje + Pierna', focus: ['push', 'legs'] },
