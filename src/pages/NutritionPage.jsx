@@ -1,12 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Search, Plus, X, Trash2, Flame, ChevronDown, CheckCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { db } from '../services/firebase';
 import { doc, getDoc, setDoc, updateDoc, arrayUnion, serverTimestamp } from 'firebase/firestore';
 import { searchFoods } from '../data/foodDatabase';
 
 export default function NutritionPage() {
   const { currentUser } = useAuth();
+  const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
@@ -15,6 +17,7 @@ export default function NutritionPage() {
   const [userData, setUserData] = useState(null);
   const [selectedMeal, setSelectedMeal] = useState('breakfast');
   const [showMealSelector, setShowMealSelector] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const fileInputRef = useRef(null);
 
   // Load user data and today's logs
@@ -49,6 +52,18 @@ export default function NutritionPage() {
     const file = event.target.files[0];
     if (!file) return;
 
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('La imagen es demasiado grande. Por favor, selecciona una imagen menor a 5MB.');
+      return;
+    }
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error('Por favor, selecciona un archivo de imagen válido.');
+      return;
+    }
+
     const imageUrl = URL.createObjectURL(file);
     setSelectedImage(imageUrl);
     setAnalyzing(true);
@@ -58,37 +73,43 @@ export default function NutritionPage() {
       // Convert image to base64
       const reader = new FileReader();
       reader.onloadend = async () => {
-        const base64Image = reader.result;
-        
-        // Call the API endpoint
-        const response = await fetch('/api/analyze-food', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ imageBase64: base64Image }),
-        });
+        try {
+          const base64Image = reader.result;
+          
+          // Call the API endpoint
+          const response = await fetch('/api/analyze-food', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ imageBase64: base64Image }),
+          });
 
-        if (!response.ok) {
-          throw new Error('Error al analizar la imagen');
+          if (!response.ok) {
+            throw new Error('Error al analizar la imagen');
+          }
+
+          const data = await response.json();
+          setAnalyzedFood({
+            name: data.name,
+            cal: Math.round(data.calories),
+            p: Math.round(data.protein),
+            c: Math.round(data.carbs),
+            f: Math.round(data.fat),
+            meal: selectedMeal,
+          });
+          setAnalyzing(false);
+        } catch (error) {
+          console.error("Error analyzing image:", error);
+          toast.error('Error al analizar la imagen. Por favor, intenta de nuevo o usa la búsqueda manual.');
+          setAnalyzing(false);
         }
-
-        const data = await response.json();
-        setAnalyzedFood({
-          name: data.name,
-          cal: data.calories,
-          p: data.protein,
-          c: data.carbs,
-          f: data.fat,
-          meal: selectedMeal,
-        });
       };
       
       reader.readAsDataURL(file);
     } catch (error) {
-      console.error("Error analyzing image:", error);
-      alert('Error al analizar la imagen. Por favor, intenta de nuevo.');
-    } finally {
+      console.error("Error processing image:", error);
+      toast.error('Error al procesar la imagen. Por favor, intenta de nuevo.');
       setAnalyzing(false);
     }
   };
@@ -132,6 +153,7 @@ export default function NutritionPage() {
       }
 
       setTodayLogs([...todayLogs, foodEntry]);
+      toast.success(`✓ ${food.name} añadido a ${mealTypes.find(m => m.value === meal)?.label}`);
       
       // Clear analyzed food if adding from camera
       if (analyzedFood && food === analyzedFood) {
@@ -139,7 +161,7 @@ export default function NutritionPage() {
       }
     } catch (error) {
       console.error("Error adding food:", error);
-      alert('Error al añadir alimento. Intenta de nuevo.');
+      toast.error('Error al añadir alimento. Intenta de nuevo.');
     }
   };
 
@@ -155,12 +177,24 @@ export default function NutritionPage() {
         updatedAt: serverTimestamp(),
       });
       setTodayLogs(newLogs);
+      toast.success('Alimento eliminado');
     } catch (error) {
       console.error("Error removing food:", error);
+      toast.error('Error al eliminar alimento');
     }
   };
 
-  const filteredFoods = searchFoods(searchQuery);
+  const filteredFoods = searchFoods(searchQuery).filter(food => 
+    selectedCategory === 'all' || food.category === selectedCategory
+  );
+
+  const foodCategories = [
+    { value: 'all', label: 'Todos', emoji: '🍽️' },
+    { value: 'protein', label: 'Proteínas', emoji: '🥩' },
+    { value: 'carbs', label: 'Carbohidratos', emoji: '🍚' },
+    { value: 'vegetables', label: 'Verduras', emoji: '🥬' },
+    { value: 'fats', label: 'Grasas', emoji: '🥑' },
+  ];
 
   // Calculate today's totals
   const todayTotals = todayLogs.reduce(
@@ -329,6 +363,23 @@ export default function NutritionPage() {
         <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
           <h3 className="text-xl font-bold text-white mb-4">Buscar Alimento</h3>
           
+          {/* Category Filter */}
+          <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
+            {foodCategories.map(cat => (
+              <button
+                key={cat.value}
+                onClick={() => setSelectedCategory(cat.value)}
+                className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition ${
+                  selectedCategory === cat.value
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                }`}
+              >
+                {cat.emoji} {cat.label}
+              </button>
+            ))}
+          </div>
+
           <div className="relative mb-4">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
             <input 
@@ -359,6 +410,11 @@ export default function NutritionPage() {
             ))}
             {filteredFoods.length === 0 && (
               <p className="text-center text-gray-500 py-8">No se encontraron alimentos.</p>
+            )}
+            {filteredFoods.length > 20 && (
+              <p className="text-center text-gray-400 text-sm py-2">
+                Mostrando 20 de {filteredFoods.length} resultados. Refina tu búsqueda.
+              </p>
             )}
           </div>
         </div>

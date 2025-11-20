@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import { LayoutDashboard, Utensils, User, LogOut } from 'lucide-react';
 
 // Pages & Components
@@ -136,43 +137,45 @@ function LoginPage() {
 export default function App() {
   return (
     <AuthProvider>
-      <Router>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          
-          <Route path="/onboarding" element={
-            <PrivateRoute>
-              <OnboardingForm />
-            </PrivateRoute>
-          } />
+      <ToastProvider>
+        <Router>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            
+            <Route path="/onboarding" element={
+              <PrivateRoute>
+                <OnboardingForm />
+              </PrivateRoute>
+            } />
 
-          <Route path="/dashboard" element={
-            <PrivateRoute>
-              <AppLayout>
-                <DashboardPage />
-              </AppLayout>
-            </PrivateRoute>
-          } />
+            <Route path="/dashboard" element={
+              <PrivateRoute>
+                <AppLayout>
+                  <DashboardPage />
+                </AppLayout>
+              </PrivateRoute>
+            } />
 
-          <Route path="/nutrition" element={
-            <PrivateRoute>
-              <AppLayout>
-                <NutritionPage />
-              </AppLayout>
-            </PrivateRoute>
-          } />
+            <Route path="/nutrition" element={
+              <PrivateRoute>
+                <AppLayout>
+                  <NutritionPage />
+                </AppLayout>
+              </PrivateRoute>
+            } />
 
-          <Route path="/profile" element={
-            <PrivateRoute>
-              <AppLayout>
-                <ProfilePage />
-              </AppLayout>
-            </PrivateRoute>
-          } />
+            <Route path="/profile" element={
+              <PrivateRoute>
+                <AppLayout>
+                  <ProfilePage />
+                </AppLayout>
+              </PrivateRoute>
+            } />
 
-          <Route path="/" element={<Navigate to="/dashboard" />} />
-        </Routes>
-      </Router>
+            <Route path="/" element={<Navigate to="/dashboard" />} />
+          </Routes>
+        </Router>
+      </ToastProvider>
     </AuthProvider>
   );
 }
