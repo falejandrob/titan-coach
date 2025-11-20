@@ -504,7 +504,7 @@ export default function NutritionPage() {
               )}
 
               {cameraError && (
-                <p className="text-yellow-300 text-sm mb-4">{cameraError}</p>
+                <p className="text-yellow-300 text-sm mb-4 text-center">{cameraError}</p>
               )}
               <div className="flex gap-3 justify-center flex-wrap">
                 <button 

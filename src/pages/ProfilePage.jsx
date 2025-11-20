@@ -422,6 +422,20 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
+              
+              {/* Progress indicator */}
+              <div className="p-4 bg-gray-700/30 rounded-xl border border-gray-700/50">
+                <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-2">Progreso Semanal</p>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 h-2 bg-gray-600 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 rounded-full transition-all duration-500"
+                      style={{ width: '20%' }}
+                    ></div>
+                  </div>
+                  <span className="text-sm text-white font-bold">20%</span>
+                </div>
+              </div>
             </div>
 
             {/* Action Buttons */}

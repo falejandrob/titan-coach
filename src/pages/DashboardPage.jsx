@@ -379,6 +379,15 @@ export default function DashboardPage() {
                   <Tooltip 
                     contentStyle={{ backgroundColor: '#1F2937', border: 'none', borderRadius: '8px' }}
                     itemStyle={{ color: '#fff' }}
+                    labelStyle={{ color: '#9CA3AF' }}
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="peso" 
+                    stroke="#3B82F6" 
+                    strokeWidth={3} 
+                    dot={{ r: 5, fill: '#3B82F6', strokeWidth: 2, stroke: '#1F2937' }} 
+                    activeDot={{ r: 7 }}
                   />
                   <Area 
                     type="monotone" 
