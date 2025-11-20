@@ -1,3 +1,4 @@
+/* eslint-env node */
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 // Inicializamos Gemini con la clave que estará en Vercel (Variables de Entorno)

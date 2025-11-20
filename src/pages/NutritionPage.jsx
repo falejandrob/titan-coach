@@ -1,16 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, Search, Plus, X, Trash2, Filter, Flame } from 'lucide-react';
+import { Camera, Search, Plus, X, Trash2, Flame } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../services/firebase';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { searchFoods, getCategories } from '../data/foodDatabase';
+
+// Helper function to generate unique IDs outside of component
+const generateFoodId = () => `food_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
 export default function NutritionPage() {
   const { currentUser } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const [selectedImage, setSelectedImage] = useState(null);
-  const [selectedImageFile, setSelectedImageFile] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiResult, setAiResult] = useState(null);
   const [consumedFoods, setConsumedFoods] = useState([]);
@@ -24,7 +26,25 @@ export default function NutritionPage() {
 
   // Load consumed foods on mount
   useEffect(() => {
-    loadConsumedFoods();
+    async function fetchConsumedFoods() {
+      if (!currentUser) return;
+      
+      try {
+        const today = new Date().toISOString().split('T')[0];
+        const docRef = doc(db, 'nutrition', `${currentUser.uid}_${today}`);
+        const docSnap = await getDoc(docRef);
+        
+        if (docSnap.exists()) {
+          setConsumedFoods(docSnap.data().foods || []);
+        } else {
+          setConsumedFoods([]);
+        }
+      } catch (error) {
+        console.error("Error loading consumed foods:", error);
+      }
+    }
+    
+    fetchConsumedFoods();
   }, [currentUser]);
 
   // Cleanup video stream on unmount
@@ -35,24 +55,6 @@ export default function NutritionPage() {
       }
     };
   }, [videoStream]);
-
-  async function loadConsumedFoods() {
-    if (!currentUser) return;
-    
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const docRef = doc(db, 'nutrition', `${currentUser.uid}_${today}`);
-      const docSnap = await getDoc(docRef);
-      
-      if (docSnap.exists()) {
-        setConsumedFoods(docSnap.data().foods || []);
-      } else {
-        setConsumedFoods([]);
-      }
-    } catch (error) {
-      console.error("Error loading consumed foods:", error);
-    }
-  }
 
   async function saveConsumedFoods(foods) {
     if (!currentUser) return;
@@ -141,7 +143,6 @@ export default function NutritionPage() {
   function handleImageFile(file) {
     const imageUrl = URL.createObjectURL(file);
     setSelectedImage(imageUrl);
-    setSelectedImageFile(file);
     setAiResult(null);
     analyzeImage(file);
   }
@@ -192,7 +193,7 @@ export default function NutritionPage() {
     if (!aiResult) return;
     
     const newFood = {
-      id: Date.now(),
+      id: generateFoodId(),
       name: aiResult.name,
       cal: aiResult.calories,
       p: aiResult.protein,
@@ -213,7 +214,6 @@ export default function NutritionPage() {
 
   function clearImage() {
     setSelectedImage(null);
-    setSelectedImageFile(null);
     setAiResult(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -222,7 +222,7 @@ export default function NutritionPage() {
 
   function addFoodToLog(food) {
     const newFood = {
-      id: Date.now(),
+      id: generateFoodId(),
       name: food.name,
       cal: food.cal,
       p: food.p,
