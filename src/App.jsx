@@ -5,7 +5,6 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Login from './features/auth/Login';
 import Dashboard from './features/dashboard/Dashboard';
 import OnboardingForm from './features/onboarding/OnboardingForm';
-import './App.css';
 
 function App() {
   return (
