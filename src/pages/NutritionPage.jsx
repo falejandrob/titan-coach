@@ -163,18 +163,20 @@ export default function NutritionPage() {
     } catch (error) {
       console.error("Error analyzing image:", error);
       setIsAnalyzing(false);
-      const fallbackResult = {
-        name: 'Comida Detectada',
-        calories: 350,
-        protein: 25,
-        carbs: 40,
-        fat: 10
-      };
+
+      // Fallback for manual entry on error
       setFormData({
-        ...fallbackResult,
-        description: 'No se pudo generar una descripción. (Error de conexión o imagen)',
-        healthTips: 'Intenta subir una imagen más clara o de menor tamaño.'
+        name: '',
+        calories: 0,
+        protein: 0,
+        carbs: 0,
+        fat: 0,
+        description: '',
+        healthTips: ''
       });
+
+      // Optional: You could add a specific UI alert state here if needed
+      alert("No se pudo conectar con la IA (posible límite alcanzado). Por favor ingresa los datos manualmente.");
     }
   }
 
@@ -271,15 +273,35 @@ export default function NutritionPage() {
         ) : !selectedImage ? (
           <div
             onClick={handleCameraClick}
-            className="group cursor-pointer bg-gradient-to-br from-gray-800 to-gray-900 rounded-3xl p-10 border-2 border-dashed border-gray-700 hover:border-emerald-500 transition-all duration-300 flex flex-col items-center justify-center min-h-[300px] shadow-lg hover:shadow-emerald-900/20"
+            className="group cursor-pointer bg-gradient-to-br from-gray-800 to-gray-900 rounded-3xl p-10 border-2 border-dashed border-gray-700 hover:border-emerald-500 transition-all duration-300 flex flex-col items-center justify-center min-h-[300px] shadow-lg hover:shadow-emerald-900/20 relative"
           >
             <div className="bg-gray-800 p-6 rounded-full mb-6 group-hover:scale-110 transition duration-300 group-hover:bg-emerald-500/20">
               <Camera className="w-16 h-16 text-emerald-400" />
             </div>
             <h2 className="text-2xl font-bold text-white mb-2">Toca para Escanear</h2>
-            <p className="text-gray-400 text-center max-w-xs">
+            <p className="text-gray-400 text-center max-w-xs mb-6">
               Usa tu cámara o sube una foto para analizar calorías y macros al instante.
             </p>
+
+            {/* Manual Entry Button */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setFormData({
+                  name: '',
+                  calories: 0,
+                  protein: 0,
+                  carbs: 0,
+                  fat: 0,
+                  description: '',
+                  healthTips: ''
+                });
+              }}
+              className="absolute bottom-6 text-sm text-gray-500 hover:text-emerald-400 font-medium flex items-center gap-2 transition px-4 py-2 rounded-lg hover:bg-gray-800"
+            >
+              <Plus size={16} />
+              O añadir manualmente
+            </button>
           </div>
         ) : (
           /* Image Preview & Form */
