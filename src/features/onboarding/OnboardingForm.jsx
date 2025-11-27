@@ -5,6 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useAuth } from '../../context/AuthContext';
+import { generatePlan } from '../../utils/planGenerator';
+
 const validationSchema = Yup.object({
   weight: Yup.number().required('El peso es requerido').positive(),
   height: Yup.number().required('La altura es requerida').positive(),

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useGoogleFit } from '../hooks/useGoogleFit';
 import { db } from '../services/firebase';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   AreaChart, Area
@@ -15,6 +16,7 @@ import {
 
 export default function DashboardPage() {
   const { currentUser } = useAuth();
+  const { calories: googleCalories } = useGoogleFit();
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expandedDay, setExpandedDay] = useState(null);
@@ -22,7 +24,8 @@ export default function DashboardPage() {
   const [isTimerRunning, setIsTimerRunning] = useState({});
   const [showTipPopup, setShowTipPopup] = useState(true);
   const [currentWeekView, setCurrentWeekView] = useState(1);
-  const [currentDayView, setCurrentDayView] = useState(1); // New state for day view
+  const [realWeek, setRealWeek] = useState(1);
+  const [realDay, setRealDay] = useState(1);
 
   const [weightHistory, setWeightHistory] = useState([]);
 
@@ -63,12 +66,14 @@ export default function DashboardPage() {
             let day = (diffDays - 1) % 7 + 1;
             if (day < 1) day = 1;
 
+            setRealWeek(week);
+            setRealDay(day);
             setCurrentWeekView(week);
-            setCurrentDayView(day);
           } else {
             // Fallback for old users without startDate
             setCurrentWeekView(data.currentWeek || 1);
-            setCurrentDayView(data.currentDay || 1);
+            setRealWeek(data.currentWeek || 1);
+            setRealDay(data.currentDay || 1);
           }
         }
       }
@@ -81,12 +86,21 @@ export default function DashboardPage() {
     async function fetchWeightHistory() {
       if (currentUser) {
         try {
-          // Simple query to get last 7 entries? Or just use current weight if no history.
-          // For now, let's just show current weight as a single point if no history exists.
-          // In a real app we'd query the 'weight_history' collection.
-          // Since we just added it, it's likely empty.
-          // Let's create a "current" data point.
-          if (userData?.profile?.weight) {
+          const q = query(
+            collection(db, 'weight_history'),
+            where('userId', '==', currentUser.uid),
+            orderBy('date', 'asc'),
+            limit(10)
+          );
+          const querySnapshot = await getDocs(q);
+          const history = querySnapshot.docs.map(doc => ({
+            name: new Date(doc.data().date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
+            peso: doc.data().weight
+          }));
+
+          if (history.length > 0) {
+            setWeightHistory(history);
+          } else if (userData?.profile?.weight) {
             setWeightHistory([
               { name: 'Actual', peso: userData.profile.weight }
             ]);
@@ -213,6 +227,11 @@ export default function DashboardPage() {
     if (direction === 'prev' && currentWeekView > 1) {
       setCurrentWeekView(currentWeekView - 1);
     } else if (direction === 'next' && currentWeekView < maxWeek) {
+      // Prevent advancing if current week is not completed (unless it's a past week)
+      if (currentWeekView >= realWeek && weeklyCompletion < 100) {
+        alert("¡Completa todos los ejercicios de esta semana para desbloquear la siguiente! 🔒");
+        return;
+      }
       setCurrentWeekView(currentWeekView + 1);
     }
   };
@@ -234,7 +253,7 @@ export default function DashboardPage() {
     const completed = day.exercises?.filter(ex => ex.completed).length || 0;
     const total = day.exercises?.length || 0;
     return acc + (total > 0 ? (completed / total) * 100 : 0);
-  }, 0) / currentWeekData?.days.length || 0;
+  }, 0) / (currentWeekData?.days.filter(d => !d.isRest).length || 1) || 0;
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
@@ -347,73 +366,84 @@ export default function DashboardPage() {
 
           {/* Interactive Calendar View */}
           <div className="space-y-3">
-            {currentWeekData.days.map((day, dayIndex) => (
-              <div
-                key={dayIndex}
-                onClick={() => setExpandedDay(expandedDay === dayIndex ? null : dayIndex)}
-                className={`glass-card rounded-xl border transition-all cursor-pointer ${expandedDay === dayIndex ? 'border-blue-600 shadow-lg' : 'border-gray-700/50'
-                  }`}
-              >
-                <div className="p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${day.isRest ? 'bg-gray-700 text-gray-400' : 'bg-blue-600 text-white'
-                      }`}>
-                      {dayIndex + 1}
-                    </div>
-                    <div>
-                      <h3 className="text-white font-bold">{day.dayName || `Día ${dayIndex + 1}`}</h3>
-                      <p className="text-sm text-gray-400">
-                        {day.isRest ? 'Descanso' : `${day.exercises?.length || 0} Ejercicios`}
-                      </p>
-                    </div>
-                  </div>
-                  {expandedDay === dayIndex ? (
-                    <ChevronUp className="w-6 h-6 text-blue-400" />
-                  ) : (
-                    <ChevronDown className="w-6 h-6 text-gray-400" />
-                  )}
-                </div>
+            {currentWeekData.days.map((day, dayIndex) => {
+              const isFutureDay = (currentWeekView > realWeek) || (currentWeekView === realWeek && dayIndex + 1 > realDay);
 
-                {expandedDay === dayIndex && (
-                  <div className="px-4 pb-4 border-t border-gray-700/50 pt-4 space-y-3 animate-fadeIn">
-                    {day.isRest ? (
-                      <div className="bg-gradient-to-r from-gray-700/30 to-gray-600/30 rounded-lg p-6 text-center border border-gray-700">
-                        <Activity className="w-12 h-12 text-blue-400 mx-auto mb-3" />
-                        <p className="text-gray-300 font-medium mb-2">Día de Descanso Activo</p>
-                        <p className="text-sm text-gray-400 mb-4">Recupérate para mañana. Actividades sugeridas:</p>
-                        <div className="flex flex-wrap gap-2 justify-center">
-                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                            🚶 Caminata 30 min
-                          </span>
-                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                            🧘 Yoga o Estiramiento
-                          </span>
-                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                            🏊 Natación ligera
-                          </span>
-                        </div>
+              return (
+                <div
+                  key={dayIndex}
+                  className={`glass-card rounded-xl border transition-all ${expandedDay === dayIndex ? 'border-blue-600 shadow-lg' : 'border-gray-700/50'
+                    }`}
+                >
+                  <div
+                    onClick={() => setExpandedDay(expandedDay === dayIndex ? null : dayIndex)}
+                    className="p-4 flex items-center justify-between cursor-pointer hover:bg-white/5 transition rounded-t-xl"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${day.isRest ? 'bg-gray-700 text-gray-400' : isFutureDay ? 'bg-gray-800 text-gray-500 border border-gray-600' : 'bg-blue-600 text-white'
+                        }`}>
+                        {dayIndex + 1}
                       </div>
+                      <div>
+                        <h3 className={`font-bold ${isFutureDay ? 'text-gray-500' : 'text-white'} flex items-center gap-2`}>
+                          {day.dayName || `Día ${dayIndex + 1}`}
+                          {isFutureDay && <span className="text-xs text-gray-500">🔒 (Bloqueado)</span>}
+                          {!day.isRest && day.exercises?.every(ex => ex.completed) && <CheckCircle className="w-5 h-5 text-emerald-400" />}
+                        </h3>
+                        <p className="text-sm text-gray-400">
+                          {day.isRest ? 'Descanso' : `${day.exercises?.length || 0} Ejercicios`}
+                        </p>
+                      </div>
+                    </div>
+                    {expandedDay === dayIndex ? (
+                      <ChevronUp className="w-6 h-6 text-blue-400" />
                     ) : (
-                      day.exercises?.map((ex, exIndex) => (
-                        <ExerciseCard
-                          key={exIndex}
-                          exercise={ex}
-                          onToggle={() => handleToggleExercise(dayIndex, exIndex)}
-                          timer={exerciseTimers[`timer_${dayIndex}_${exIndex}`] || 60}
-                          isRunning={isTimerRunning[`timer_${dayIndex}_${exIndex}`] || false}
-                          onStartTimer={() => startTimer(`${dayIndex}_${exIndex}`, 60)}
-                          onPauseTimer={() => pauseTimer(`${dayIndex}_${exIndex}`)}
-                          onResetTimer={() => resetTimer(`${dayIndex}_${exIndex}`, 60)}
-                          formatTime={formatTime}
-                        />
-                      ))
+                      <ChevronDown className="w-6 h-6 text-gray-400" />
                     )}
                   </div>
-                )}
-              </div>
-            ))}
+
+                  {expandedDay === dayIndex && (
+                    <div className="px-4 pb-4 border-t border-gray-700/50 pt-4 space-y-3 animate-fadeIn">
+                      {day.isRest ? (
+                        <div className="bg-gradient-to-r from-gray-700/30 to-gray-600/30 rounded-lg p-6 text-center border border-gray-700">
+                          <Activity className="w-12 h-12 text-blue-400 mx-auto mb-3" />
+                          <p className="text-gray-300 font-medium mb-2">Día de Descanso Activo</p>
+                          <p className="text-sm text-gray-400 mb-4">Recupérate para mañana. Actividades sugeridas:</p>
+                          <div className="flex flex-wrap gap-2 justify-center">
+                            <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                              🚶 Caminata 30 min
+                            </span>
+                            <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                              🧘 Yoga o Estiramiento
+                            </span>
+                            <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                              🏊 Natación ligera
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        day.exercises?.map((ex, exIndex) => (
+                          <ExerciseCard
+                            key={exIndex}
+                            exercise={ex}
+                            onToggle={() => !isFutureDay && handleToggleExercise(dayIndex, exIndex)}
+                            timer={exerciseTimers[`timer_${dayIndex}_${exIndex}`] || 60}
+                            isRunning={isTimerRunning[`timer_${dayIndex}_${exIndex}`] || false}
+                            onStartTimer={() => startTimer(`${dayIndex}_${exIndex}`, 60)}
+                            onPauseTimer={() => pauseTimer(`${dayIndex}_${exIndex}`)}
+                            onResetTimer={() => resetTimer(`${dayIndex}_${exIndex}`, 60)}
+                            formatTime={formatTime}
+                            disabled={isFutureDay}
+                          />
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </div >
+        </div>
 
         {/* Sidebar (Progress & Achievements) */}
         < div className="space-y-6" >
@@ -465,6 +495,18 @@ export default function DashboardPage() {
               </p>
             </div>
           </div >
+
+          {/* Google Fit Activity */}
+          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
+            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+              <Activity className="w-6 h-6 text-green-400" />
+              Actividad Extra
+            </h3>
+            <div className="text-center">
+              <p className="text-4xl font-bold text-white">{googleCalories}</p>
+              <p className="text-gray-400 text-sm">Calorías quemadas hoy (Google Fit)</p>
+            </div>
+          </div>
 
           {/* Achievements & Rewards */}
           < div className="bg-gradient-to-br from-purple-900/50 to-pink-900/50 rounded-xl p-6 border border-purple-800 shadow-lg" >

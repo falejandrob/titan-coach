@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import { useNutrition } from '../hooks/useNutrition';
 import {
-  PieChart, Pie, Cell, ResponsiveContainer
+  PieChart, Pie, Cell, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend
 } from 'recharts';
 
 // Helper function to generate unique IDs outside of component
@@ -20,9 +21,11 @@ export default function NutritionPage() {
     addFood,
     removeFood,
     updateHydration,
-    saveError
+    saveError,
+    weeklyData
   } = useNutrition();
 
+  const [viewMode, setViewMode] = useState('daily');
   const [selectedImage, setSelectedImage] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [formData, setFormData] = useState(null);
@@ -245,230 +248,290 @@ export default function NutritionPage() {
         </div>
       )}
 
-      {/* Main Action Area: Camera/Upload */}
-      <div className="relative">
-        <input
-          type="file"
-          accept="image/*"
-          className="hidden"
-          ref={fileInputRef}
-          onChange={handleFileChange}
-        />
+      {/* View Toggle */}
+      <div className="flex justify-center mb-6">
+        <div className="bg-gray-800 p-1 rounded-xl inline-flex shadow-lg border border-gray-700">
+          <button
+            onClick={() => setViewMode('daily')}
+            className={`px-6 py-2 rounded-lg font-bold transition ${viewMode === 'daily' ? 'bg-emerald-500 text-white shadow-md' : 'text-gray-400 hover:text-white'}`}
+          >
+            Diario
+          </button>
+          <button
+            onClick={() => setViewMode('history')}
+            className={`px-6 py-2 rounded-lg font-bold transition ${viewMode === 'history' ? 'bg-emerald-500 text-white shadow-md' : 'text-gray-400 hover:text-white'}`}
+          >
+            Historial
+          </button>
+        </div>
+      </div>
 
-        {showCamera ? (
-          <div className="bg-gray-900 rounded-3xl overflow-hidden shadow-2xl border border-gray-800">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              className="w-full h-96 object-cover"
+      {viewMode === 'daily' ? (
+        <>
+          {/* Main Action Area: Camera/Upload */}
+          <div className="relative">
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              ref={fileInputRef}
+              onChange={handleFileChange}
             />
-            <canvas ref={canvasRef} className="hidden" />
-            <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-4 z-20">
-              <button
-                onClick={capturePhoto}
-                className="bg-white text-black p-4 rounded-full shadow-lg hover:scale-110 transition transform"
-              >
-                <Camera size={32} />
-              </button>
-              <button
-                onClick={stopCamera}
-                className="bg-red-500/80 text-white p-4 rounded-full shadow-lg hover:bg-red-500 transition"
-              >
-                <X size={32} />
-              </button>
-            </div>
-          </div>
-        ) : (!selectedImage && !formData) ? (
-          <div className="flex flex-col gap-4">
-            <div
-              onClick={handleCameraClick}
-              className="group cursor-pointer bg-gradient-to-br from-gray-800 to-gray-900 rounded-3xl p-10 border-2 border-dashed border-gray-700 hover:border-emerald-500 transition-all duration-300 flex flex-col items-center justify-center min-h-[250px] shadow-lg hover:shadow-emerald-900/20"
-            >
-              <div className="bg-gray-800 p-6 rounded-full mb-6 group-hover:scale-110 transition duration-300 group-hover:bg-emerald-500/20">
-                <Camera className="w-16 h-16 text-emerald-400" />
-              </div>
-              <h2 className="text-2xl font-bold text-white mb-2">Toca para Escanear</h2>
-              <p className="text-gray-400 text-center max-w-xs">
-                Usa tu cámara o sube una foto para analizar calorías y macros al instante.
-              </p>
-            </div>
 
-            {/* Manual Entry Button */}
-            <button
-              onClick={() => {
-                setFormData({
-                  name: '',
-                  calories: 0,
-                  protein: 0,
-                  carbs: 0,
-                  fat: 0,
-                  description: '',
-                  healthTips: ''
-                });
-              }}
-              className="w-full bg-gray-800 hover:bg-gray-700 text-gray-300 font-medium py-4 rounded-2xl border border-gray-700 flex items-center justify-center gap-2 transition"
-            >
-              <Plus size={20} />
-              Añadir manualmente sin foto
-            </button>
-          </div>
-        ) : (
-          /* Image Preview & Form */
-          <div className="bg-gray-800 rounded-3xl overflow-hidden shadow-2xl border border-gray-700 animate-in fade-in zoom-in duration-300">
-            {selectedImage ? (
-              <div className="relative h-64 md:h-80">
-                <img src={selectedImage} alt="Preview" className="w-full h-full object-cover" />
-                <button
-                  onClick={clearImage}
-                  className="absolute top-4 right-4 bg-black/50 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-sm transition"
+            {showCamera ? (
+              <div className="bg-gray-900 rounded-3xl overflow-hidden shadow-2xl border border-gray-800">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  className="w-full h-96 object-cover"
+                />
+                <canvas ref={canvasRef} className="hidden" />
+                <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-4 z-20">
+                  <button
+                    onClick={capturePhoto}
+                    className="bg-white text-black p-4 rounded-full shadow-lg hover:scale-110 transition transform"
+                  >
+                    <Camera size={32} />
+                  </button>
+                  <button
+                    onClick={stopCamera}
+                    className="bg-red-500/80 text-white p-4 rounded-full shadow-lg hover:bg-red-500 transition"
+                  >
+                    <X size={32} />
+                  </button>
+                </div>
+              </div>
+            ) : (!selectedImage && !formData) ? (
+              <div className="flex flex-col gap-4">
+                <div
+                  onClick={handleCameraClick}
+                  className="group cursor-pointer bg-gradient-to-br from-gray-800 to-gray-900 rounded-3xl p-10 border-2 border-dashed border-gray-700 hover:border-emerald-500 transition-all duration-300 flex flex-col items-center justify-center min-h-[250px] shadow-lg hover:shadow-emerald-900/20"
                 >
-                  <X size={24} />
+                  <div className="bg-gray-800 p-6 rounded-full mb-6 group-hover:scale-110 transition duration-300 group-hover:bg-emerald-500/20">
+                    <Camera className="w-16 h-16 text-emerald-400" />
+                  </div>
+                  <h2 className="text-2xl font-bold text-white mb-2">Toca para Escanear</h2>
+                  <p className="text-gray-400 text-center max-w-xs">
+                    Usa tu cámara o sube una foto para analizar calorías y macros al instante.
+                  </p>
+                </div>
+
+                {/* Manual Entry Button */}
+                <button
+                  onClick={() => {
+                    setFormData({
+                      name: '',
+                      calories: 0,
+                      protein: 0,
+                      carbs: 0,
+                      fat: 0,
+                      description: '',
+                      healthTips: ''
+                    });
+                  }}
+                  className="w-full bg-gray-800 hover:bg-gray-700 text-gray-300 font-medium py-4 rounded-2xl border border-gray-700 flex items-center justify-center gap-2 transition"
+                >
+                  <Plus size={20} />
+                  Añadir manualmente sin foto
                 </button>
-                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-gray-900 to-transparent h-32"></div>
               </div>
             ) : (
-              <div className="flex justify-end p-4 border-b border-gray-700/50">
-                <button
-                  onClick={clearImage}
-                  className="bg-gray-700 hover:bg-gray-600 text-white p-2 rounded-full transition"
-                >
-                  <X size={24} />
-                </button>
-              </div>
-            )}
-
-            <div className={`p-6 md:p-8 relative z-10 ${selectedImage ? '-mt-12' : ''}`}>
-              {isAnalyzing ? (
-                <div className="text-center py-8">
-                  <div className="animate-spin mx-auto w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full mb-4"></div>
-                  <p className="text-emerald-300 font-medium text-lg animate-pulse">Analizando tu comida...</p>
-                </div>
-              ) : formData && (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    {formData.name ? (
-                      <h3 className="text-2xl font-bold text-white">{formData.name}</h3>
-                    ) : (
-                      <input
-                        type="text"
-                        name="name"
-                        placeholder="Nombre del alimento"
-                        value={formData.name}
-                        onChange={handleFormChange}
-                        className="bg-transparent text-2xl font-bold text-white placeholder-gray-500 border-none focus:ring-0 p-0 w-full"
-                      />
-                    )}
-                    {selectedImage && (
-                      <div className="bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full text-sm font-medium border border-emerald-500/30">
-                        Detectado por IA
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Macros Grid */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <MacroInput label="Calorías" name="calories" value={formData.calories} onChange={handleFormChange} color="text-orange-400" borderColor="border-orange-500/30" bg="bg-orange-500/10" />
-                    <MacroInput label="Proteína" name="protein" value={formData.protein} onChange={handleFormChange} color="text-emerald-400" borderColor="border-emerald-500/30" bg="bg-emerald-500/10" />
-                    <MacroInput label="Carbos" name="carbs" value={formData.carbs} onChange={handleFormChange} color="text-yellow-400" borderColor="border-yellow-500/30" bg="bg-yellow-500/10" />
-                    <MacroInput label="Grasas" name="fat" value={formData.fat} onChange={handleFormChange} color="text-red-400" borderColor="border-red-500/30" bg="bg-red-500/10" />
-                  </div>
-
-                  {/* Description & Tips */}
-                  <div className="space-y-4 bg-gray-900/50 p-4 rounded-xl border border-gray-700">
-                    <div>
-                      <label className="text-xs text-gray-400 uppercase tracking-wider font-bold mb-1 block">Descripción</label>
-                      <textarea
-                        name="description"
-                        value={formData.description}
-                        onChange={handleFormChange}
-                        placeholder="Añade una descripción..."
-                        className="w-full bg-transparent text-gray-300 text-sm italic border-none focus:ring-0 p-0 resize-none"
-                        rows="2"
-                      />
-                    </div>
-                    {formData.healthTips && (
-                      <div>
-                        <label className="text-xs text-emerald-400 uppercase tracking-wider font-bold mb-1 block flex items-center gap-1">
-                          <Heart size={12} /> Tip Saludable
-                        </label>
-                        <p className="text-emerald-200 text-sm">{formData.healthTips}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Meal Type & Save */}
-                  <div className="flex flex-col md:flex-row gap-4 items-center pt-4 border-t border-gray-700">
-                    <select
-                      value={mealType}
-                      onChange={(e) => setMealType(e.target.value)}
-                      className="w-full md:w-auto bg-gray-700 border-none rounded-xl px-4 py-3 text-white font-medium focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
-                    >
-                      {mealTypes.map(type => (
-                        <option key={type} value={type}>{type}</option>
-                      ))}
-                    </select>
+              /* Image Preview & Form */
+              <div className="bg-gray-800 rounded-3xl overflow-hidden shadow-2xl border border-gray-700 animate-in fade-in zoom-in duration-300">
+                {selectedImage ? (
+                  <div className="relative h-64 md:h-80">
+                    <img src={selectedImage} alt="Preview" className="w-full h-full object-cover" />
                     <button
-                      onClick={saveFormToLog}
-                      className="w-full flex-1 bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-emerald-900/20 transition transform active:scale-95 flex items-center justify-center gap-2"
+                      onClick={clearImage}
+                      className="absolute top-4 right-4 bg-black/50 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-sm transition"
                     >
-                      <Check size={20} />
-                      Confirmar y Guardar
+                      <X size={24} />
+                    </button>
+                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-gray-900 to-transparent h-32"></div>
+                  </div>
+                ) : (
+                  <div className="flex justify-end p-4 border-b border-gray-700/50">
+                    <button
+                      onClick={clearImage}
+                      className="bg-gray-700 hover:bg-gray-600 text-white p-2 rounded-full transition"
+                    >
+                      <X size={24} />
                     </button>
                   </div>
+                )}
+
+                <div className={`p-6 md:p-8 relative z-10 ${selectedImage ? '-mt-12' : ''}`}>
+                  {isAnalyzing ? (
+                    <div className="text-center py-8">
+                      <div className="animate-spin mx-auto w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full mb-4"></div>
+                      <p className="text-emerald-300 font-medium text-lg animate-pulse">Analizando tu comida...</p>
+                    </div>
+                  ) : formData && (
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between">
+                        {formData.name ? (
+                          <h3 className="text-2xl font-bold text-white">{formData.name}</h3>
+                        ) : (
+                          <input
+                            type="text"
+                            name="name"
+                            placeholder="Nombre del alimento"
+                            value={formData.name}
+                            onChange={handleFormChange}
+                            className="bg-transparent text-2xl font-bold text-white placeholder-gray-500 border-none focus:ring-0 p-0 w-full"
+                          />
+                        )}
+                        {selectedImage && (
+                          <div className="bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full text-sm font-medium border border-emerald-500/30">
+                            Detectado por IA
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Macros Grid */}
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <MacroInput label="Calorías" name="calories" value={formData.calories} onChange={handleFormChange} color="text-orange-400" borderColor="border-orange-500/30" bg="bg-orange-500/10" />
+                        <MacroInput label="Proteína" name="protein" value={formData.protein} onChange={handleFormChange} color="text-emerald-400" borderColor="border-emerald-500/30" bg="bg-emerald-500/10" />
+                        <MacroInput label="Carbos" name="carbs" value={formData.carbs} onChange={handleFormChange} color="text-yellow-400" borderColor="border-yellow-500/30" bg="bg-yellow-500/10" />
+                        <MacroInput label="Grasas" name="fat" value={formData.fat} onChange={handleFormChange} color="text-red-400" borderColor="border-red-500/30" bg="bg-red-500/10" />
+                      </div>
+
+                      {/* Description & Tips */}
+                      <div className="space-y-4 bg-gray-900/50 p-4 rounded-xl border border-gray-700">
+                        <div>
+                          <label className="text-xs text-gray-400 uppercase tracking-wider font-bold mb-1 block">Descripción</label>
+                          <textarea
+                            name="description"
+                            value={formData.description}
+                            onChange={handleFormChange}
+                            placeholder="Añade una descripción..."
+                            className="w-full bg-transparent text-gray-300 text-sm italic border-none focus:ring-0 p-0 resize-none"
+                            rows="2"
+                          />
+                        </div>
+                        {formData.healthTips && (
+                          <div>
+                            <label className="text-xs text-emerald-400 uppercase tracking-wider font-bold mb-1 block flex items-center gap-1">
+                              <Heart size={12} /> Tip Saludable
+                            </label>
+                            <p className="text-emerald-200 text-sm">{formData.healthTips}</p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Meal Type & Save */}
+                      <div className="flex flex-col md:flex-row gap-4 items-center pt-4 border-t border-gray-700">
+                        <select
+                          value={mealType}
+                          onChange={(e) => setMealType(e.target.value)}
+                          className="w-full md:w-auto bg-gray-700 border-none rounded-xl px-4 py-3 text-white font-medium focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
+                        >
+                          {mealTypes.map(type => (
+                            <option key={type} value={type}>{type}</option>
+                          ))}
+                        </select>
+                        <button
+                          onClick={saveFormToLog}
+                          className="w-full flex-1 bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-emerald-900/20 transition transform active:scale-95 flex items-center justify-center gap-2"
+                        >
+                          <Check size={20} />
+                          Confirmar y Guardar
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
+            )}
+          </div>
+
+          {/* Daily Progress Rings */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <MiniRing label="Kcal" current={Math.round(totals.cal)} target={userMacros.calories} progress={calProgress} color="#f97316" />
+            <MiniRing label="Prot" current={Math.round(totals.p)} target={userMacros.protein} progress={proteinProgress} color="#10b981" />
+            <MiniRing label="Carb" current={Math.round(totals.c)} target={userMacros.carbs} progress={carbsProgress} color="#eab308" />
+            <MiniRing label="Gras" current={Math.round(totals.f)} target={userMacros.fat} progress={fatProgress} color="#ef4444" />
+          </div>
+
+          {/* Simple Food Log */}
+          <div className="bg-gray-800/50 rounded-3xl p-6 border border-gray-700/50">
+            <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+              <Utensils className="text-gray-400" size={20} />
+              Registro de Hoy
+            </h3>
+
+            {consumedFoods.length === 0 ? (
+              <p className="text-gray-500 text-center py-8">Aún no has registrado comidas hoy.</p>
+            ) : (
+              <div className="space-y-3">
+                {consumedFoods.slice().reverse().map(food => (
+                  <div key={food.id} className="flex items-center justify-between p-4 bg-gray-800 rounded-2xl border border-gray-700 hover:border-gray-600 transition group">
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-xl">
+                        {food.mealType === 'Desayuno' && '🌅'}
+                        {food.mealType === 'Almuerzo' && '☀️'}
+                        {food.mealType === 'Cena' && '🌙'}
+                        {food.mealType === 'Snack' && '🍎'}
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-white">{food.name}</h4>
+                        <p className="text-xs text-gray-400">
+                          {Math.round(food.cal)} kcal • {food.mealType}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => removeFood(food.id)}
+                      className="text-gray-500 hover:text-red-400 p-2 opacity-0 group-hover:opacity-100 transition"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        // History View
+        <div className="bg-gray-800/50 rounded-3xl p-6 border border-gray-700/50">
+          <h3 className="text-xl font-bold text-white mb-6">Historial de Calorías (Últimos 7 días)</h3>
+          <div className="h-80 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={weeklyData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+                <XAxis dataKey="day" stroke="#9CA3AF" />
+                <YAxis stroke="#9CA3AF" />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#1F2937', border: 'none', borderRadius: '8px', color: '#fff' }}
+                  cursor={{ fill: '#374151', opacity: 0.4 }}
+                />
+                <Legend />
+                <Bar dataKey="calorias" name="Calorías" fill="#10b981" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-8">
+            <h3 className="text-xl font-bold text-white mb-6">Historial de Proteína</h3>
+            <div className="h-80 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={weeklyData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+                  <XAxis dataKey="day" stroke="#9CA3AF" />
+                  <YAxis stroke="#9CA3AF" />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#1F2937', border: 'none', borderRadius: '8px', color: '#fff' }}
+                    cursor={{ fill: '#374151', opacity: 0.4 }}
+                  />
+                  <Legend />
+                  <Bar dataKey="proteina" name="Proteína (g)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </div>
-        )}
-      </div>
-
-      {/* Daily Progress Rings */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <MiniRing label="Kcal" current={Math.round(totals.cal)} target={userMacros.calories} progress={calProgress} color="#f97316" />
-        <MiniRing label="Prot" current={Math.round(totals.p)} target={userMacros.protein} progress={proteinProgress} color="#10b981" />
-        <MiniRing label="Carb" current={Math.round(totals.c)} target={userMacros.carbs} progress={carbsProgress} color="#eab308" />
-        <MiniRing label="Gras" current={Math.round(totals.f)} target={userMacros.fat} progress={fatProgress} color="#ef4444" />
-      </div>
-
-      {/* Simple Food Log */}
-      <div className="bg-gray-800/50 rounded-3xl p-6 border border-gray-700/50">
-        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-          <Utensils className="text-gray-400" size={20} />
-          Registro de Hoy
-        </h3>
-
-        {consumedFoods.length === 0 ? (
-          <p className="text-gray-500 text-center py-8">Aún no has registrado comidas hoy.</p>
-        ) : (
-          <div className="space-y-3">
-            {consumedFoods.slice().reverse().map(food => (
-              <div key={food.id} className="flex items-center justify-between p-4 bg-gray-800 rounded-2xl border border-gray-700 hover:border-gray-600 transition group">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-xl">
-                    {food.mealType === 'Desayuno' && '🌅'}
-                    {food.mealType === 'Almuerzo' && '☀️'}
-                    {food.mealType === 'Cena' && '🌙'}
-                    {food.mealType === 'Snack' && '🍎'}
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-white">{food.name}</h4>
-                    <p className="text-xs text-gray-400">
-                      {Math.round(food.cal)} kcal • {food.mealType}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => removeFood(food.id)}
-                  className="text-gray-500 hover:text-red-400 p-2 opacity-0 group-hover:opacity-100 transition"
-                >
-                  <Trash2 size={18} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

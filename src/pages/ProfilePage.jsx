@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNutrition } from '../hooks/useNutrition';
+import { useGoogleFit } from '../hooks/useGoogleFit';
 import { db } from '../services/firebase';
 import { doc, getDoc, updateDoc, deleteField, setDoc } from 'firebase/firestore';
 import {
@@ -17,6 +18,7 @@ export default function ProfilePage() {
   const { currentUser, logout, setHasPlan } = useAuth();
   const navigate = useNavigate();
   const { hydrationGlasses, updateHydration } = useNutrition();
+  const { steps: googleSteps } = useGoogleFit();
 
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -25,6 +27,31 @@ export default function ProfilePage() {
   const [showResetModal, setShowResetModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [dailySteps, setDailySteps] = useState(0);
+
+  // Steps persistence
+  const saveSteps = async (newSteps) => {
+    if (!currentUser) return;
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const stepsRef = doc(db, 'activity', `${currentUser.uid}_${today}`);
+      await setDoc(stepsRef, {
+        userId: currentUser.uid,
+        date: today,
+        steps: newSteps,
+        lastUpdated: new Date().toISOString()
+      }, { merge: true });
+    } catch (error) {
+      console.error("Error saving steps:", error);
+    }
+  };
+
+  // Sync Google Fit Steps
+  useEffect(() => {
+    if (googleSteps > dailySteps) {
+      setDailySteps(googleSteps);
+      saveSteps(googleSteps);
+    }
+  }, [googleSteps, dailySteps]);
 
   // Fetch data
   useEffect(() => {
@@ -115,23 +142,6 @@ export default function ProfilePage() {
     } catch (error) {
       console.error("Error updating profile:", error);
       alert('Error al actualizar el perfil');
-    }
-  };
-
-  // Steps persistence
-  const saveSteps = async (newSteps) => {
-    if (!currentUser) return;
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const stepsRef = doc(db, 'activity', `${currentUser.uid}_${today}`);
-      await setDoc(stepsRef, {
-        userId: currentUser.uid,
-        date: today,
-        steps: newSteps,
-        lastUpdated: new Date().toISOString()
-      }, { merge: true });
-    } catch (error) {
-      console.error("Error saving steps:", error);
     }
   };
 
@@ -506,7 +516,7 @@ export default function ProfilePage() {
               <span className="text-2xl font-bold text-white">{hydrationGlasses}/8</span>
             </div>
             <button
-              onClick={() => updateHydration(1)}
+              onClick={() => updateHydration(hydrationGlasses + 1)}
               className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold transition shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2"
             >
               <Droplets size={20} /> Registrar Vaso
