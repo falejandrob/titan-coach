@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Camera, X, Trash2, Flame, Droplets,
-  BookOpen, Heart, Utensils, Clock, Plus, Check
+  BookOpen, Heart, Utensils, Clock, Plus, Check, AlertTriangle
 } from 'lucide-react';
 import { useNutrition } from '../hooks/useNutrition';
 import {
@@ -19,7 +19,8 @@ export default function NutritionPage() {
     totals,
     addFood,
     removeFood,
-    updateHydration
+    updateHydration,
+    saveError
   } = useNutrition();
 
   const [selectedImage, setSelectedImage] = useState(null);
@@ -236,6 +237,14 @@ export default function NutritionPage() {
         <p className="text-gray-400">Escanea tu comida y deja que la IA haga el resto.</p>
       </header>
 
+      {/* Error Alert */}
+      {saveError && (
+        <div className="bg-red-900/50 border border-red-500 text-red-200 px-4 py-3 rounded-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+          <AlertTriangle size={20} />
+          <p>{saveError}</p>
+        </div>
+      )}
+
       {/* Main Action Area: Camera/Upload */}
       <div className="relative">
         <input
@@ -271,22 +280,23 @@ export default function NutritionPage() {
             </div>
           </div>
         ) : !selectedImage ? (
-          <div
-            onClick={handleCameraClick}
-            className="group cursor-pointer bg-gradient-to-br from-gray-800 to-gray-900 rounded-3xl p-10 border-2 border-dashed border-gray-700 hover:border-emerald-500 transition-all duration-300 flex flex-col items-center justify-center min-h-[300px] shadow-lg hover:shadow-emerald-900/20 relative"
-          >
-            <div className="bg-gray-800 p-6 rounded-full mb-6 group-hover:scale-110 transition duration-300 group-hover:bg-emerald-500/20">
-              <Camera className="w-16 h-16 text-emerald-400" />
+          <div className="flex flex-col gap-4">
+            <div
+              onClick={handleCameraClick}
+              className="group cursor-pointer bg-gradient-to-br from-gray-800 to-gray-900 rounded-3xl p-10 border-2 border-dashed border-gray-700 hover:border-emerald-500 transition-all duration-300 flex flex-col items-center justify-center min-h-[250px] shadow-lg hover:shadow-emerald-900/20"
+            >
+              <div className="bg-gray-800 p-6 rounded-full mb-6 group-hover:scale-110 transition duration-300 group-hover:bg-emerald-500/20">
+                <Camera className="w-16 h-16 text-emerald-400" />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2">Toca para Escanear</h2>
+              <p className="text-gray-400 text-center max-w-xs">
+                Usa tu cámara o sube una foto para analizar calorías y macros al instante.
+              </p>
             </div>
-            <h2 className="text-2xl font-bold text-white mb-2">Toca para Escanear</h2>
-            <p className="text-gray-400 text-center max-w-xs mb-6">
-              Usa tu cámara o sube una foto para analizar calorías y macros al instante.
-            </p>
 
-            {/* Manual Entry Button */}
+            {/* Manual Entry Button - Moved outside to avoid click conflicts */}
             <button
-              onClick={(e) => {
-                e.stopPropagation();
+              onClick={() => {
                 setFormData({
                   name: '',
                   calories: 0,
@@ -297,10 +307,10 @@ export default function NutritionPage() {
                   healthTips: ''
                 });
               }}
-              className="absolute bottom-6 text-sm text-gray-500 hover:text-emerald-400 font-medium flex items-center gap-2 transition px-4 py-2 rounded-lg hover:bg-gray-800"
+              className="w-full bg-gray-800 hover:bg-gray-700 text-gray-300 font-medium py-4 rounded-2xl border border-gray-700 flex items-center justify-center gap-2 transition"
             >
-              <Plus size={16} />
-              O añadir manualmente
+              <Plus size={20} />
+              Añadir manualmente sin foto
             </button>
           </div>
         ) : (

@@ -176,14 +176,33 @@ export default function DashboardPage() {
   const streak = calculateStreak();
   const firstName = currentUser?.displayName?.split(' ')[0] || 'Titán';
 
-  // Enhanced progress data with more weeks
-  const progressData = [
-    { name: 'Sem 1', peso: profile.weight, calorias: macros.calories - 100 },
-    { name: 'Sem 2', peso: profile.weight - 0.5, calorias: macros.calories - 150 },
-    { name: 'Sem 3', peso: profile.weight - 1.2, calorias: macros.calories - 200 },
-    { name: 'Sem 4', peso: profile.weight - 1.8, calorias: macros.calories - 250 },
-    { name: 'Sem 5', peso: profile.weight - 2.5, calorias: macros.calories - 300 },
-  ];
+  // Fetch weight history
+  const [weightHistory, setWeightHistory] = useState([]);
+
+  useEffect(() => {
+    async function fetchWeightHistory() {
+      if (currentUser) {
+        try {
+          // Simple query to get last 7 entries? Or just use current weight if no history.
+          // For now, let's just show current weight as a single point if no history exists.
+          // In a real app we'd query the 'weight_history' collection.
+          // Since we just added it, it's likely empty.
+          // Let's create a "current" data point.
+          if (userData?.profile?.weight) {
+            setWeightHistory([
+              { name: 'Actual', peso: userData.profile.weight }
+            ]);
+          }
+        } catch (e) {
+          console.error("Error fetching weight history", e);
+        }
+      }
+    }
+    fetchWeightHistory();
+  }, [currentUser, userData]);
+
+  // Use real history or fallback to current weight
+  const progressData = weightHistory.length > 0 ? weightHistory : [];
 
   // Calculate weekly completion
   const weeklyCompletion = currentWeekData?.days.reduce((acc, day) => {
@@ -434,7 +453,7 @@ export default function DashboardPage() {
             </div>
             <div className="mt-4 p-3 bg-blue-900/20 rounded-lg border border-blue-800">
               <p className="text-sm text-blue-300 text-center">
-                📉 Pérdida total: <span className="font-bold">{Math.abs(progressData[progressData.length - 1].peso - progressData[0].peso).toFixed(1)} kg</span>
+                📉 Peso Actual: <span className="font-bold">{userData?.profile?.weight} kg</span>
               </p>
             </div>
           </div>
@@ -494,11 +513,8 @@ export default function DashboardPage() {
               <p className="text-4xl font-black text-orange-400 mb-2">{macros.calories}</p>
               <p className="text-sm text-orange-200">kcal / día</p>
               <div className="mt-4 p-3 bg-gray-800/50 rounded-lg">
-                <p className="text-xs text-gray-400 mb-1">Tendencia semanal</p>
-                <div className="flex items-center justify-center gap-2">
-                  <TrendingDown className="w-4 h-4 text-emerald-400" />
-                  <span className="text-emerald-400 font-bold">-250 kcal</span>
-                </div>
+                <p className="text-xs text-gray-400 mb-1">Meta diaria</p>
+                {/* Trend removed to avoid fake data */}
               </div>
             </div>
           </div>

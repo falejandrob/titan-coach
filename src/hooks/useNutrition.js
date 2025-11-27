@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { db } from '../services/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 
 export function useNutrition() {
@@ -10,6 +10,7 @@ export function useNutrition() {
     const [userMacros, setUserMacros] = useState({ calories: 2500, protein: 198, carbs: 148, fat: 66 });
     const [weeklyData, setWeeklyData] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [saveError, setSaveError] = useState(null);
 
     // Load data on mount
     useEffect(() => {
@@ -39,19 +40,39 @@ export function useNutrition() {
                     setUserMacros(userDocSnap.data().macros);
                 }
 
-                // 3. Generate Mock Weekly Data (Can be replaced with real aggregation later)
-                const weekData = [];
-                for (let i = 6; i >= 0; i--) {
-                    const date = new Date();
-                    date.setDate(date.getDate() - i);
-                    const dayName = date.toLocaleDateString('es-ES', { weekday: 'short' });
-                    weekData.push({
+                // 3. Load Real Weekly Data
+                const sevenDaysAgo = new Date();
+                sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+                const dateString = sevenDaysAgo.toISOString().split('T')[0];
+
+                const q = query(
+                    collection(db, 'nutrition'),
+                    where('userId', '==', currentUser.uid),
+                    where('date', '>=', dateString),
+                    orderBy('date', 'asc')
+                );
+
+                const querySnapshot = await getDocs(q);
+                const realWeekData = querySnapshot.docs.map(doc => {
+                    const data = doc.data();
+                    const dayName = new Date(data.date).toLocaleDateString('es-ES', { weekday: 'short' });
+
+                    // Calculate daily totals
+                    const dailyTotals = (data.foods || []).reduce((acc, food) => ({
+                        cal: acc.cal + (Number(food.cal) || 0),
+                        p: acc.p + (Number(food.p) || 0)
+                    }), { cal: 0, p: 0 });
+
+                    return {
                         day: dayName,
-                        calorias: Math.floor(Math.random() * 500) + 1800,
-                        proteina: Math.floor(Math.random() * 50) + 150,
-                    });
-                }
-                setWeeklyData(weekData);
+                        calorias: Math.round(dailyTotals.cal),
+                        proteina: Math.round(dailyTotals.p)
+                    };
+                });
+
+                // Fill in missing days if needed (optional, but good for charts)
+                // For now, just setting what we found.
+                setWeeklyData(realWeekData);
 
             } catch (error) {
                 console.error("Error loading nutrition data:", error);
@@ -66,6 +87,7 @@ export function useNutrition() {
     // Save helper
     const saveData = async (newFoods, newHydration) => {
         if (!currentUser) return;
+        setSaveError(null);
         try {
             const today = new Date().toISOString().split('T')[0];
             const docRef = doc(db, 'nutrition', `${currentUser.uid}_${today}`);
@@ -78,6 +100,7 @@ export function useNutrition() {
             });
         } catch (error) {
             console.error("Error saving nutrition data:", error);
+            setSaveError("No se pudieron guardar los datos. Verifica tu conexión.");
         }
     };
 
@@ -100,10 +123,10 @@ export function useNutrition() {
 
     // Calculate totals
     const totals = consumedFoods.reduce((acc, food) => ({
-        cal: acc.cal + food.cal,
-        p: acc.p + food.p,
-        c: acc.c + food.c,
-        f: acc.f + food.f
+        cal: acc.cal + (Number(food.cal) || 0),
+        p: acc.p + (Number(food.p) || 0),
+        c: acc.c + (Number(food.c) || 0),
+        f: acc.f + (Number(food.f) || 0)
     }), { cal: 0, p: 0, c: 0, f: 0 });
 
     return {
@@ -113,6 +136,7 @@ export function useNutrition() {
         weeklyData,
         totals,
         loading,
+        saveError,
         addFood,
         removeFood,
         updateHydration

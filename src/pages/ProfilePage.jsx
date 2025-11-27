@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNutrition } from '../hooks/useNutrition';
 import { db } from '../services/firebase';
-import { doc, getDoc, updateDoc, deleteField } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, deleteField, setDoc } from 'firebase/firestore';
 import {
   User, Settings, LogOut, RefreshCw, MapPin, Target,
   Scale, Ruler, Calendar, Activity, Home, Flame,
@@ -15,13 +16,14 @@ import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 export default function ProfilePage() {
   const { currentUser, logout, setHasPlan } = useAuth();
   const navigate = useNavigate();
+  const { hydrationGlasses, updateHydration } = useNutrition();
+
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({});
   const [showResetModal, setShowResetModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
-  const [hydrationGlasses, setHydrationGlasses] = useState(0);
   const [dailySteps, setDailySteps] = useState(0);
 
   // Fetch data
@@ -34,6 +36,16 @@ export default function ProfilePage() {
           const data = docSnap.data();
           setUserData(data);
           setFormData(data.profile || {});
+        }
+
+        // Fetch today's steps
+        const today = new Date().toISOString().split('T')[0];
+        const stepsRef = doc(db, 'activity', `${currentUser.uid}_${today}`);
+        const stepsSnap = await getDoc(stepsRef);
+        if (stepsSnap.exists()) {
+          setDailySteps(stepsSnap.data().steps || 0);
+        } else {
+          setDailySteps(0);
         }
       }
       setLoading(false);
@@ -87,6 +99,16 @@ export default function ProfilePage() {
         macros: newMacros
       });
 
+      // Save weight history
+      const today = new Date().toISOString().split('T')[0];
+      const weightRef = doc(db, 'weight_history', `${currentUser.uid}_${today}`);
+      await setDoc(weightRef, {
+        userId: currentUser.uid,
+        date: today,
+        weight: Number(formData.weight),
+        timestamp: new Date().toISOString()
+      }, { merge: true });
+
       setUserData({ ...userData, profile: newProfile, macros: newMacros });
       setIsEditing(false);
       alert('Perfil y macros actualizados correctamente');
@@ -139,7 +161,30 @@ export default function ProfilePage() {
     }
   };
 
-  // Calculate weekly progress (mock data for now)
+  // Steps persistence
+  const saveSteps = async (newSteps) => {
+    if (!currentUser) return;
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const stepsRef = doc(db, 'activity', `${currentUser.uid}_${today}`);
+      await setDoc(stepsRef, {
+        userId: currentUser.uid,
+        date: today,
+        steps: newSteps,
+        lastUpdated: new Date().toISOString()
+      }, { merge: true });
+    } catch (error) {
+      console.error("Error saving steps:", error);
+    }
+  };
+
+  const handleUpdateSteps = () => {
+    const newSteps = dailySteps + 100;
+    setDailySteps(newSteps);
+    saveSteps(newSteps);
+  };
+
+  // Calculate weekly progress
   const calculateWeeklyProgress = () => {
     if (!userData?.plan || !userData?.currentWeek) return 0;
     const currentWeekData = userData.plan[userData.currentWeek - 1];
@@ -257,8 +302,8 @@ export default function ProfilePage() {
               <button
                 onClick={() => isEditing ? handleSave() : setIsEditing(true)}
                 className={`text-sm font-bold px-5 py-2 rounded-lg transition shadow-md flex items-center gap-2 ${isEditing
-                    ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                    : 'bg-blue-600 text-white hover:bg-blue-500'
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                  : 'bg-blue-600 text-white hover:bg-blue-500'
                   }`}
               >
                 {isEditing ? <><Check size={16} /> Guardar</> : 'Editar'}
@@ -429,10 +474,10 @@ export default function ProfilePage() {
                   <div className="flex-1 h-2 bg-gray-600 rounded-full overflow-hidden">
                     <div
                       className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 rounded-full transition-all duration-500"
-                      style={{ width: '20%' }}
+                      style={{ width: `${weeklyProgress}%` }}
                     ></div>
                   </div>
-                  <span className="text-sm text-white font-bold">20%</span>
+                  <span className="text-sm text-white font-bold">{weeklyProgress}%</span>
                 </div>
               </div>
             </div>
@@ -472,10 +517,10 @@ export default function ProfilePage() {
               {[...Array(8)].map((_, i) => (
                 <button
                   key={i}
-                  onClick={() => setHydrationGlasses(i + 1)}
+                  onClick={() => updateHydration(i + 1)}
                   className={`w-10 h-10 rounded-lg transition ${i < hydrationGlasses
-                      ? 'bg-cyan-500 text-white'
-                      : 'bg-gray-700 text-gray-500 hover:bg-gray-600'
+                    ? 'bg-cyan-500 text-white'
+                    : 'bg-gray-700 text-gray-500 hover:bg-gray-600'
                     }`}
                 >
                   💧
@@ -509,7 +554,7 @@ export default function ProfilePage() {
                 ></div>
               </div>
               <button
-                onClick={() => setDailySteps(prev => prev + 100)}
+                onClick={handleUpdateSteps}
                 className="mt-4 w-full py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition font-medium"
               >
                 Actualizar Pasos
