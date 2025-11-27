@@ -279,7 +279,7 @@ export default function NutritionPage() {
               </button>
             </div>
           </div>
-        ) : !selectedImage ? (
+        ) : (!selectedImage && !formData) ? (
           <div className="flex flex-col gap-4">
             <div
               onClick={handleCameraClick}
@@ -294,7 +294,7 @@ export default function NutritionPage() {
               </p>
             </div>
 
-            {/* Manual Entry Button - Moved outside to avoid click conflicts */}
+            {/* Manual Entry Button */}
             <button
               onClick={() => {
                 setFormData({
@@ -316,18 +316,29 @@ export default function NutritionPage() {
         ) : (
           /* Image Preview & Form */
           <div className="bg-gray-800 rounded-3xl overflow-hidden shadow-2xl border border-gray-700 animate-in fade-in zoom-in duration-300">
-            <div className="relative h-64 md:h-80">
-              <img src={selectedImage} alt="Preview" className="w-full h-full object-cover" />
-              <button
-                onClick={clearImage}
-                className="absolute top-4 right-4 bg-black/50 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-sm transition"
-              >
-                <X size={24} />
-              </button>
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-gray-900 to-transparent h-32"></div>
-            </div>
+            {selectedImage ? (
+              <div className="relative h-64 md:h-80">
+                <img src={selectedImage} alt="Preview" className="w-full h-full object-cover" />
+                <button
+                  onClick={clearImage}
+                  className="absolute top-4 right-4 bg-black/50 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-sm transition"
+                >
+                  <X size={24} />
+                </button>
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-gray-900 to-transparent h-32"></div>
+              </div>
+            ) : (
+              <div className="flex justify-end p-4 border-b border-gray-700/50">
+                <button
+                  onClick={clearImage}
+                  className="bg-gray-700 hover:bg-gray-600 text-white p-2 rounded-full transition"
+                >
+                  <X size={24} />
+                </button>
+              </div>
+            )}
 
-            <div className="p-6 md:p-8 -mt-12 relative z-10">
+            <div className={`p-6 md:p-8 relative z-10 ${selectedImage ? '-mt-12' : ''}`}>
               {isAnalyzing ? (
                 <div className="text-center py-8">
                   <div className="animate-spin mx-auto w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full mb-4"></div>
@@ -336,10 +347,23 @@ export default function NutritionPage() {
               ) : formData && (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-2xl font-bold text-white">{formData.name}</h3>
-                    <div className="bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full text-sm font-medium border border-emerald-500/30">
-                      Detectado por IA
-                    </div>
+                    {formData.name ? (
+                      <h3 className="text-2xl font-bold text-white">{formData.name}</h3>
+                    ) : (
+                      <input
+                        type="text"
+                        name="name"
+                        placeholder="Nombre del alimento"
+                        value={formData.name}
+                        onChange={handleFormChange}
+                        className="bg-transparent text-2xl font-bold text-white placeholder-gray-500 border-none focus:ring-0 p-0 w-full"
+                      />
+                    )}
+                    {selectedImage && (
+                      <div className="bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full text-sm font-medium border border-emerald-500/30">
+                        Detectado por IA
+                      </div>
+                    )}
                   </div>
 
                   {/* Macros Grid */}
@@ -354,7 +378,14 @@ export default function NutritionPage() {
                   <div className="space-y-4 bg-gray-900/50 p-4 rounded-xl border border-gray-700">
                     <div>
                       <label className="text-xs text-gray-400 uppercase tracking-wider font-bold mb-1 block">Descripción</label>
-                      <p className="text-gray-300 text-sm italic">{formData.description}</p>
+                      <textarea
+                        name="description"
+                        value={formData.description}
+                        onChange={handleFormChange}
+                        placeholder="Añade una descripción..."
+                        className="w-full bg-transparent text-gray-300 text-sm italic border-none focus:ring-0 p-0 resize-none"
+                        rows="2"
+                      />
                     </div>
                     {formData.healthTips && (
                       <div>

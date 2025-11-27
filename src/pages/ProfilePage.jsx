@@ -110,61 +110,6 @@ export default function ProfilePage() {
       }, { merge: true });
 
       setUserData({ ...userData, profile: newProfile, macros: newMacros });
-      setIsEditing(false);
-      alert('Perfil y macros actualizados correctamente');
-    } catch (error) {
-      console.error("Error updating profile:", error);
-      alert('Error al actualizar el perfil');
-    }
-  };
-
-  const handleResetPlan = async () => {
-    try {
-      const docRef = doc(db, 'users', currentUser.uid);
-      // Eliminamos los campos relacionados con el plan
-      await updateDoc(docRef, {
-        plan: deleteField(),
-        macros: deleteField(),
-        hasPlan: false,
-        currentWeek: 1,
-        currentDay: 1
-      });
-
-      // Actualizamos el estado local y redirigimos
-      setHasPlan(false);
-      setShowResetModal(false);
-      navigate('/onboarding');
-    } catch (error) {
-      console.error("Error resetting plan:", error);
-      alert("Hubo un error al reiniciar el plan.");
-    }
-  };
-
-  const handleResetOnboarding = async () => {
-    try {
-      const docRef = doc(db, 'users', currentUser.uid);
-      await updateDoc(docRef, {
-        plan: deleteField(),
-        profile: deleteField(),
-        macros: deleteField(),
-        hasPlan: false,
-        currentWeek: 1,
-        currentDay: 1
-      });
-
-      setHasPlan(false);
-      setShowOnboardingModal(false);
-      navigate('/onboarding');
-    } catch (error) {
-      console.error("Error resetting onboarding:", error);
-      alert("Hubo un error al reiniciar el onboarding.");
-    }
-  };
-
-  // Steps persistence
-  const saveSteps = async (newSteps) => {
-    if (!currentUser) return;
-    try {
       const today = new Date().toISOString().split('T')[0];
       const stepsRef = doc(db, 'activity', `${currentUser.uid}_${today}`);
       await setDoc(stepsRef, {

@@ -22,6 +22,7 @@ export default function DashboardPage() {
   const [isTimerRunning, setIsTimerRunning] = useState({});
   const [showTipPopup, setShowTipPopup] = useState(true);
   const [currentWeekView, setCurrentWeekView] = useState(1);
+  const [currentDayView, setCurrentDayView] = useState(1); // New state for day view
 
   const [weightHistory, setWeightHistory] = useState([]);
 
@@ -43,8 +44,32 @@ export default function DashboardPage() {
         const docRef = doc(db, 'users', currentUser.uid);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-          setUserData(docSnap.data());
-          setCurrentWeekView(docSnap.data().currentWeek || 1);
+          const data = docSnap.data();
+          setUserData(data);
+
+          // Calculate real-time progress
+          if (data.startDate || data.createdAt) {
+            const start = new Date(data.startDate || data.createdAt.toDate());
+            const now = new Date();
+            const diffTime = Math.abs(now - start);
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            // Calculate week (1-10)
+            let week = Math.ceil(diffDays / 7);
+            if (week < 1) week = 1;
+            if (week > 10) week = 10; // Cap at 10 weeks
+
+            // Calculate day (1-7)
+            let day = (diffDays - 1) % 7 + 1;
+            if (day < 1) day = 1;
+
+            setCurrentWeekView(week);
+            setCurrentDayView(day);
+          } else {
+            // Fallback for old users without startDate
+            setCurrentWeekView(data.currentWeek || 1);
+            setCurrentDayView(data.currentDay || 1);
+          }
         }
       }
       setLoading(false);
@@ -327,89 +352,57 @@ export default function DashboardPage() {
                 key={dayIndex}
                 className={`glass-card rounded-xl border transition-all ${expandedDay === dayIndex ? 'border-blue-600 shadow-lg' : 'border-gray-700/50'
                   }`}
-              >
-                <div
-                  onClick={() => toggleDayExpand(dayIndex)}
-                  className="flex justify-between items-center p-5 cursor-pointer hover:bg-gray-700/50 transition rounded-t-xl"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold ${day.isRest
-                      ? 'bg-gray-700 text-gray-400'
-                      : day.exercises?.every(ex => ex.completed)
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-blue-600 text-white'
-                      }`}>
-                      {dayIndex + 1}
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-white">{day.dayName}</h3>
-                      {!day.isRest && (
-                        <p className="text-sm text-gray-400">
-                          {day.exercises?.filter(ex => ex.completed).length || 0} / {day.exercises?.length || 0} ejercicios
-                        </p>
-                      )}
-                      {day.isRest && (
-                        <p className="text-sm text-gray-400 italic">Día de recuperación</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {!day.isRest && day.exercises?.every(ex => ex.completed) && (
-                      <CheckCircle className="w-6 h-6 text-emerald-500" />
-                    )}
-                    {expandedDay === dayIndex ? (
-                      <ChevronUp className="w-6 h-6 text-gray-400" />
                     ) : (
-                      <ChevronDown className="w-6 h-6 text-gray-400" />
+            <ChevronDown className="w-6 h-6 text-gray-400" />
                     )}
-                  </div>
-                </div>
-
-                {expandedDay === dayIndex && (
-                  <div className="p-5 pt-0 space-y-3 animate-fadeIn">
-                    {day.isRest ? (
-                      <div className="bg-gradient-to-r from-gray-700/30 to-gray-600/30 rounded-lg p-6 text-center border border-gray-700">
-                        <Activity className="w-12 h-12 text-blue-400 mx-auto mb-3" />
-                        <p className="text-gray-300 font-medium mb-2">Día de Descanso Activo</p>
-                        <p className="text-sm text-gray-400 mb-4">Recupérate para mañana. Actividades sugeridas:</p>
-                        <div className="flex flex-wrap gap-2 justify-center">
-                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                            🚶 Caminata 30 min
-                          </span>
-                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                            🧘 Yoga o Estiramiento
-                          </span>
-                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                            🏊 Natación ligera
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      day.exercises?.map((ex, exIndex) => (
-                        <ExerciseCard
-                          key={exIndex}
-                          exercise={ex}
-                          onToggle={() => handleToggleExercise(dayIndex, exIndex)}
-                          timer={exerciseTimers[`timer_${dayIndex}_${exIndex}`] || 60}
-                          isRunning={isTimerRunning[`timer_${dayIndex}_${exIndex}`] || false}
-                          onStartTimer={() => startTimer(`${dayIndex}_${exIndex}`, 60)}
-                          onPauseTimer={() => pauseTimer(`${dayIndex}_${exIndex}`)}
-                          onResetTimer={() => resetTimer(`${dayIndex}_${exIndex}`, 60)}
-                          formatTime={formatTime}
-                        />
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
           </div>
         </div>
 
-        {/* Sidebar (Progress & Achievements) */}
-        <div className="space-y-6">
-          {/* Enhanced Progress Chart */}
-          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
+        {expandedDay === dayIndex && (
+          <div className="p-5 pt-0 space-y-3 animate-fadeIn">
+            {day.isRest ? (
+              <div className="bg-gradient-to-r from-gray-700/30 to-gray-600/30 rounded-lg p-6 text-center border border-gray-700">
+                <Activity className="w-12 h-12 text-blue-400 mx-auto mb-3" />
+                <p className="text-gray-300 font-medium mb-2">Día de Descanso Activo</p>
+                <p className="text-sm text-gray-400 mb-4">Recupérate para mañana. Actividades sugeridas:</p>
+                <div className="flex flex-wrap gap-2 justify-center">
+                  <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                    🚶 Caminata 30 min
+                  </span>
+                  <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                    🧘 Yoga o Estiramiento
+                  </span>
+                  <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                    🏊 Natación ligera
+                  </span>
+                </div>
+              </div>
+            ) : (
+              day.exercises?.map((ex, exIndex) => (
+                <ExerciseCard
+                  key={exIndex}
+                  exercise={ex}
+                  onToggle={() => handleToggleExercise(dayIndex, exIndex)}
+                  timer={exerciseTimers[`timer_${dayIndex}_${exIndex}`] || 60}
+                  isRunning={isTimerRunning[`timer_${dayIndex}_${exIndex}`] || false}
+                  onStartTimer={() => startTimer(`${dayIndex}_${exIndex}`, 60)}
+                  onPauseTimer={() => pauseTimer(`${dayIndex}_${exIndex}`)}
+                  onResetTimer={() => resetTimer(`${dayIndex}_${exIndex}`, 60)}
+                  formatTime={formatTime}
+                />
+              ))
+            )}
+          </div>
+        )}
+      </div>
+            ))}
+    </div>
+        </div >
+
+    {/* Sidebar (Progress & Achievements) */ }
+    < div className = "space-y-6" >
+      {/* Enhanced Progress Chart */ }
+      < div className = "glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg" >
             <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
               <TrendingDown className="w-6 h-6 text-blue-400" />
               Progreso de Peso
@@ -455,10 +448,10 @@ export default function DashboardPage() {
                 📉 Peso Actual: <span className="font-bold">{userData?.profile?.weight} kg</span>
               </p>
             </div>
-          </div>
+          </div >
 
-          {/* Achievements & Rewards */}
-          <div className="bg-gradient-to-br from-purple-900/50 to-pink-900/50 rounded-xl p-6 border border-purple-800 shadow-lg">
+    {/* Achievements & Rewards */ }
+    < div className = "bg-gradient-to-br from-purple-900/50 to-pink-900/50 rounded-xl p-6 border border-purple-800 shadow-lg" >
             <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
               <Trophy className="w-6 h-6 text-yellow-400" />
               Logros y Recompensas
@@ -500,10 +493,10 @@ export default function DashboardPage() {
                 ¡Sigue entrenando para desbloquear más logros! 🏆
               </p>
             </div>
-          </div>
+          </div >
 
-          {/* Calorie Tracking Mini Card */}
-          <div className="bg-gradient-to-br from-orange-900/50 to-red-900/50 rounded-xl p-6 border border-orange-800 shadow-lg">
+    {/* Calorie Tracking Mini Card */ }
+    < div className = "bg-gradient-to-br from-orange-900/50 to-red-900/50 rounded-xl p-6 border border-orange-800 shadow-lg" >
             <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
               <Flame className="w-6 h-6 text-orange-400" />
               Meta Calórica
@@ -516,10 +509,10 @@ export default function DashboardPage() {
                 {/* Trend removed to avoid fake data */}
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
+          </div >
+        </div >
+      </div >
+    </div >
   );
 }
 
