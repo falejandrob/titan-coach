@@ -32,7 +32,7 @@ export default async function handler(req, res) {
     const cleanBase64 = imageBase64.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, '');
 
     // 3. Preparar el modelo
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
     const prompt = `Analiza esta imagen de comida. Eres un nutricionista experto. 
     Devuelve ESTRICTAMENTE un objeto JSON válido (sin bloques de código markdown) con estos campos exactos: 

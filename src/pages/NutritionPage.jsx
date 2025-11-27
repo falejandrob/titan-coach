@@ -354,12 +354,7 @@ export default function NutritionPage() {
   const categories = getCategories();
   const mealTypes = ['Desayuno', 'Almuerzo', 'Cena', 'Snack'];
 
-  const recommendedRecipes = [
-    { id: 1, name: 'Ensalada de Pollo', image: '🥗', cals: 350, time: '15 min' },
-    { id: 2, name: 'Batido Proteico', image: '🥤', cals: 250, time: '5 min' },
-    { id: 3, name: 'Pechuga a la Plancha', image: '🍗', cals: 280, time: '20 min' },
-    { id: 4, name: 'Bowl de Quinoa', image: '🍲', cals: 400, time: '25 min' },
-  ];
+
 
   const COLORS = ['#f97316', '#3b82f6', '#10b981', '#eab308'];
 
@@ -778,35 +773,6 @@ export default function NutritionPage() {
                   Mostrando 20 de {filteredFoods.length} resultados
                 </p>
               )}
-            </div>
-          </div>
-
-          {/* Recommended Recipes */}
-          <div className="bg-gradient-to-br from-purple-900/30 to-pink-900/30 rounded-xl p-6 border border-purple-800 shadow-lg">
-            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-              <ChefHat className="w-6 h-6 text-purple-400" />
-              Recetas Recomendadas
-            </h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {recommendedRecipes.map(recipe => (
-                <div
-                  key={recipe.id}
-                  className="bg-gray-800/50 rounded-lg p-4 hover:bg-gray-800 transition cursor-pointer border border-gray-700 hover:border-purple-600 group"
-                >
-                  <div className="text-5xl mb-2 text-center group-hover:scale-110 transition">{recipe.image}</div>
-                  <p className="text-white font-medium text-sm text-center mb-1">{recipe.name}</p>
-                  <div className="flex items-center justify-between text-xs text-gray-400">
-                    <span className="flex items-center gap-1">
-                      <Flame size={12} className="text-orange-400" />
-                      {recipe.cals}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Clock size={12} />
-                      {recipe.time}
-                    </span>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </div>
