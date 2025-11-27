@@ -23,6 +23,8 @@ export default function DashboardPage() {
   const [showTipPopup, setShowTipPopup] = useState(true);
   const [currentWeekView, setCurrentWeekView] = useState(1);
 
+  const [weightHistory, setWeightHistory] = useState([]);
+
   // Daily tips - defined before any conditional returns
   const dailyTips = [
     "💪 Recuerda calentar antes de entrenar para evitar lesiones",
@@ -49,6 +51,28 @@ export default function DashboardPage() {
     }
     fetchData();
   }, [currentUser]);
+
+  useEffect(() => {
+    async function fetchWeightHistory() {
+      if (currentUser) {
+        try {
+          // Simple query to get last 7 entries? Or just use current weight if no history.
+          // For now, let's just show current weight as a single point if no history exists.
+          // In a real app we'd query the 'weight_history' collection.
+          // Since we just added it, it's likely empty.
+          // Let's create a "current" data point.
+          if (userData?.profile?.weight) {
+            setWeightHistory([
+              { name: 'Actual', peso: userData.profile.weight }
+            ]);
+          }
+        } catch (e) {
+          console.error("Error fetching weight history", e);
+        }
+      }
+    }
+    fetchWeightHistory();
+  }, [currentUser, userData]);
 
   const handleToggleExercise = async (dayIndex, exerciseIndex) => {
     if (!userData) return;
@@ -175,31 +199,6 @@ export default function DashboardPage() {
   const currentWeekData = plan[currentWeekView - 1];
   const streak = calculateStreak();
   const firstName = currentUser?.displayName?.split(' ')[0] || 'Titán';
-
-  // Fetch weight history
-  const [weightHistory, setWeightHistory] = useState([]);
-
-  useEffect(() => {
-    async function fetchWeightHistory() {
-      if (currentUser) {
-        try {
-          // Simple query to get last 7 entries? Or just use current weight if no history.
-          // For now, let's just show current weight as a single point if no history exists.
-          // In a real app we'd query the 'weight_history' collection.
-          // Since we just added it, it's likely empty.
-          // Let's create a "current" data point.
-          if (userData?.profile?.weight) {
-            setWeightHistory([
-              { name: 'Actual', peso: userData.profile.weight }
-            ]);
-          }
-        } catch (e) {
-          console.error("Error fetching weight history", e);
-        }
-      }
-    }
-    fetchWeightHistory();
-  }, [currentUser, userData]);
 
   // Use real history or fallback to current weight
   const progressData = weightHistory.length > 0 ? weightHistory : [];
