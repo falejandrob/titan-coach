@@ -108,8 +108,19 @@ function AppLayout({ children }) {
 
 function LoginPage() {
   const { loginWithGoogle, currentUser } = useAuth();
+  const [error, setError] = React.useState('');
 
   if (currentUser) return <Navigate to="/dashboard" />;
+
+  const handleLogin = async () => {
+    try {
+      setError('');
+      await loginWithGoogle();
+    } catch (err) {
+      console.error("Login failed:", err);
+      setError('No se pudo iniciar sesión. Verifica tu conexión o intenta más tarde.');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center p-4 text-center">
@@ -120,8 +131,14 @@ function LoginPage() {
         <p className="text-gray-400 text-lg">Tu transformación empieza hoy.</p>
       </div>
 
+      {error && (
+        <div className="mb-4 p-3 bg-red-500/10 border border-red-500/50 rounded-lg text-red-400 text-sm max-w-md">
+          {error}
+        </div>
+      )}
+
       <button
-        onClick={loginWithGoogle}
+        onClick={handleLogin}
         className="flex items-center gap-3 bg-white text-gray-900 px-8 py-4 rounded-full font-bold text-lg shadow-lg hover:bg-gray-100 transition transform hover:scale-105"
       >
         <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-6 h-6" alt="Google" />

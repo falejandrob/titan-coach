@@ -74,16 +74,41 @@ export default function DashboardPage() {
     setExpandedDay(expandedDay === dayIndex ? null : dayIndex);
   };
 
+  const timerIntervals = React.useRef({});
+
+  useEffect(() => {
+    return () => {
+      // Cleanup timers on unmount
+      Object.values(timerIntervals.current).forEach(clearInterval);
+    };
+  }, []);
+
   const startTimer = (exerciseId, duration = 60) => {
     const timerId = `timer_${exerciseId}`;
-    setExerciseTimers(prev => ({ ...prev, [timerId]: duration }));
+
+    // Clear existing timer if any
+    if (timerIntervals.current[timerId]) clearInterval(timerIntervals.current[timerId]);
+
+    // If timer was paused, use current time, else use duration
+    setExerciseTimers(prev => {
+      const currentTime = prev[timerId];
+      // If currentTime is undefined or 0, start from duration. If it has value (paused), continue.
+      // But wait, if we pass duration, maybe we want to force start? 
+      // The UI calls startTimer with 60. 
+      // Let's assume if it's 0 or undefined, we reset. If it's > 0, we resume?
+      // Actually the UI passes 60 always. 
+      // Let's check if it's running.
+      return { ...prev, [timerId]: (currentTime && currentTime > 0) ? currentTime : duration };
+    });
+
     setIsTimerRunning(prev => ({ ...prev, [timerId]: true }));
 
-    const interval = setInterval(() => {
+    timerIntervals.current[timerId] = setInterval(() => {
       setExerciseTimers(prev => {
         const newTime = (prev[timerId] || 0) - 1;
         if (newTime <= 0) {
-          clearInterval(interval);
+          clearInterval(timerIntervals.current[timerId]);
+          delete timerIntervals.current[timerId];
           setIsTimerRunning(p => ({ ...p, [timerId]: false }));
           return { ...prev, [timerId]: 0 };
         }
@@ -94,11 +119,19 @@ export default function DashboardPage() {
 
   const pauseTimer = (exerciseId) => {
     const timerId = `timer_${exerciseId}`;
+    if (timerIntervals.current[timerId]) {
+      clearInterval(timerIntervals.current[timerId]);
+      delete timerIntervals.current[timerId];
+    }
     setIsTimerRunning(prev => ({ ...prev, [timerId]: false }));
   };
 
   const resetTimer = (exerciseId, duration = 60) => {
     const timerId = `timer_${exerciseId}`;
+    if (timerIntervals.current[timerId]) {
+      clearInterval(timerIntervals.current[timerId]);
+      delete timerIntervals.current[timerId];
+    }
     setExerciseTimers(prev => ({ ...prev, [timerId]: duration }));
     setIsTimerRunning(prev => ({ ...prev, [timerId]: false }));
   };
@@ -282,10 +315,10 @@ export default function DashboardPage() {
                 >
                   <div className="flex items-center gap-4">
                     <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold ${day.isRest
-                        ? 'bg-gray-700 text-gray-400'
-                        : day.exercises?.every(ex => ex.completed)
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-blue-600 text-white'
+                      ? 'bg-gray-700 text-gray-400'
+                      : day.exercises?.every(ex => ex.completed)
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-blue-600 text-white'
                       }`}>
                       {dayIndex + 1}
                     </div>
@@ -517,8 +550,8 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
 
   return (
     <div className={`rounded-lg border transition-all ${exercise.completed
-        ? 'bg-emerald-900/20 border-emerald-800'
-        : 'bg-gray-700/50 hover:bg-gray-700 border-gray-700'
+      ? 'bg-emerald-900/20 border-emerald-800'
+      : 'bg-gray-700/50 hover:bg-gray-700 border-gray-700'
       }`}>
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">

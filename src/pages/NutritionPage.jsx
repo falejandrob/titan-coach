@@ -242,7 +242,7 @@ export default function NutritionPage() {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: name === 'name' || name === 'description' || name === 'healthTips' ? value : Number(value)
+      [name]: value
     }));
   }
 
@@ -252,10 +252,10 @@ export default function NutritionPage() {
     const newFood = {
       id: generateFoodId(),
       name: formData.name,
-      cal: formData.calories,
-      p: formData.protein,
-      c: formData.carbs,
-      f: formData.fat,
+      cal: Number(formData.calories),
+      p: Number(formData.protein),
+      c: Number(formData.carbs),
+      f: Number(formData.fat),
       description: formData.description,
       healthTips: formData.healthTips,
       mealType: mealType,
@@ -908,8 +908,8 @@ export default function NutritionPage() {
                   key={i}
                   onClick={() => updateHydration(i + 1)}
                   className={`w-12 h-12 rounded-lg transition text-xl ${i < hydrationGlasses
-                      ? 'bg-cyan-500 text-white shadow-lg'
-                      : 'bg-gray-700 text-gray-500 hover:bg-gray-600'
+                    ? 'bg-cyan-500 text-white shadow-lg'
+                    : 'bg-gray-700 text-gray-500 hover:bg-gray-600'
                     }`}
                 >
                   💧
