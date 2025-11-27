@@ -108,36 +108,58 @@ export default function NutritionPage() {
     setIsAnalyzing(true);
 
     try {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
+      // Resize image before sending
+      const resizeImage = (file) => {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const MAX_WIDTH = 800;
+              const scaleSize = MAX_WIDTH / img.width;
+              canvas.width = MAX_WIDTH;
+              canvas.height = img.height * scaleSize;
 
-      reader.onloadend = async () => {
-        const base64Image = reader.result;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        const response = await fetch('/api/analyze-food', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ imageBase64: base64Image }),
+              // Compress to JPEG with 0.7 quality
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+              resolve(dataUrl);
+            };
+          };
         });
-
-        if (!response.ok) {
-          throw new Error('Error analizando la imagen');
-        }
-
-        const data = await response.json();
-        setFormData({
-          name: data.name,
-          calories: data.calories,
-          protein: data.protein,
-          carbs: data.carbs,
-          fat: data.fat,
-          description: data.description || '',
-          healthTips: data.healthTips || ''
-        });
-        setIsAnalyzing(false);
       };
+
+      const base64Image = await resizeImage(file);
+
+      const response = await fetch('/api/analyze-food', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ imageBase64: base64Image }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Error analizando la imagen');
+      }
+
+      const data = await response.json();
+      setFormData({
+        name: data.name,
+        calories: data.calories,
+        protein: data.protein,
+        carbs: data.carbs,
+        fat: data.fat,
+        description: data.description || '',
+        healthTips: data.healthTips || ''
+      });
+      setIsAnalyzing(false);
+
     } catch (error) {
       console.error("Error analyzing image:", error);
       setIsAnalyzing(false);
@@ -150,8 +172,8 @@ export default function NutritionPage() {
       };
       setFormData({
         ...fallbackResult,
-        description: 'No se pudo generar una descripción.',
-        healthTips: 'Intenta subir una imagen más clara.'
+        description: 'No se pudo generar una descripción. (Error de conexión o imagen)',
+        healthTips: 'Intenta subir una imagen más clara o de menor tamaño.'
       });
     }
   }
