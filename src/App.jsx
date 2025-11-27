@@ -15,7 +15,7 @@ function PrivateRoute({ children }) {
   const location = useLocation();
 
   if (loading) return <div className="min-h-screen bg-gray-900 flex items-center justify-center text-white">Cargando...</div>;
-  
+
   if (!currentUser) {
     return <Navigate to="/login" />;
   }
@@ -47,7 +47,7 @@ function AppLayout({ children }) {
   return (
     <div className="min-h-screen bg-gray-900 text-white pb-20 md:pb-0 md:pl-64">
       {/* Sidebar Desktop */}
-      <aside className="hidden md:flex flex-col w-64 bg-gray-800 fixed inset-y-0 left-0 border-r border-gray-700">
+      <aside className="hidden md:flex flex-col w-64 glass fixed inset-y-0 left-0 border-r border-gray-700/50">
         <div className="p-6">
           <h1 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">
             TITAN COACH
@@ -58,11 +58,10 @@ function AppLayout({ children }) {
             <Link
               key={item.path}
               to={item.path}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                location.pathname === item.path 
-                  ? 'bg-blue-600 text-white' 
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${location.pathname === item.path
+                  ? 'bg-blue-600 text-white'
                   : 'text-gray-400 hover:bg-gray-700 hover:text-white'
-              }`}
+                }`}
             >
               {item.icon}
               <span className="font-medium">{item.label}</span>
@@ -70,7 +69,7 @@ function AppLayout({ children }) {
           ))}
         </nav>
         <div className="p-4 border-t border-gray-700">
-          <button 
+          <button
             onClick={logout}
             className="flex items-center gap-3 px-4 py-3 w-full text-left text-red-400 hover:bg-gray-700 rounded-lg transition"
           >
@@ -81,14 +80,13 @@ function AppLayout({ children }) {
       </aside>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-gray-800 border-t border-gray-700 flex justify-around items-center p-3 z-50">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 glass border-t border-gray-700/50 flex justify-around items-center p-3 z-50 backdrop-blur-xl">
         {navItems.map((item) => (
           <Link
             key={item.path}
             to={item.path}
-            className={`flex flex-col items-center gap-1 ${
-              location.pathname === item.path ? 'text-blue-400' : 'text-gray-500'
-            }`}
+            className={`flex flex-col items-center gap-1 ${location.pathname === item.path ? 'text-blue-400' : 'text-gray-500'
+              }`}
           >
             {item.icon}
             <span className="text-xs">{item.label}</span>
@@ -121,7 +119,7 @@ function LoginPage() {
         </h1>
         <p className="text-gray-400 text-lg">Tu transformación empieza hoy.</p>
       </div>
-      
+
       <button
         onClick={loginWithGoogle}
         className="flex items-center gap-3 bg-white text-gray-900 px-8 py-4 rounded-full font-bold text-lg shadow-lg hover:bg-gray-100 transition transform hover:scale-105"
@@ -139,7 +137,7 @@ export default function App() {
       <Router>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          
+
           <Route path="/onboarding" element={
             <PrivateRoute>
               <OnboardingForm />

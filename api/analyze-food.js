@@ -29,10 +29,9 @@ export default async function handler(req, res) {
     }
 
     // 2. Limpieza de la imagen
-    // Quitamos el prefijo "data:image/jpeg;base64," si viene incluido
-    const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
+    const cleanBase64 = imageBase64.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, '');
 
-    // 3. Configuración del Modelo (Usamos Flash porque es gratis y rápido)
+    // 3. Preparar el modelo
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
 
     const prompt = `Analiza esta imagen de comida. Eres un nutricionista experto. 
@@ -42,17 +41,19 @@ export default async function handler(req, res) {
       "calories": 0,
       "protein": 0,
       "carbs": 0,
-      "fat": 0
+      "fat": 0,
+      "description": "Una descripción breve y apetitosa del plato (máximo 2 frases)",
+      "healthTips": "Un consejo breve para hacer este plato más saludable o destacar sus beneficios (máximo 1 frase)"
     }
     Sé conservador con las estimaciones calóricas.`;
 
-    // 4. Llamada a la IA
+    // 4. Llamar a Gemini
     const result = await model.generateContent([
       prompt,
       {
         inlineData: {
           data: cleanBase64,
-          mimeType: "image/jpeg", // Asumimos jpeg, pero Gemini traga casi todo
+          mimeType: "image/jpeg",
         },
       },
     ]);
@@ -64,7 +65,7 @@ export default async function handler(req, res) {
     // Buscamos dónde empieza '{' y dónde termina '}'
     let jsonString = text;
     const jsonMatch = text.match(/\{[\s\S]*\}/);
-    
+
     if (jsonMatch) {
       jsonString = jsonMatch[0];
     }
@@ -76,9 +77,9 @@ export default async function handler(req, res) {
 
   } catch (error) {
     console.error('Gemini API Error:', error);
-    return res.status(500).json({ 
-      error: 'Error analizando la imagen', 
-      details: error.message 
+    return res.status(500).json({
+      error: 'Error analizando la imagen',
+      details: error.message
     });
   }
 }

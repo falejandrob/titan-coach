@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../services/firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { 
+import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   AreaChart, Area
 } from 'recharts';
-import { 
+import {
   Dumbbell, Flame, Utensils, Calendar, CheckCircle, Circle,
   ChevronDown, ChevronUp, Play, Pause, RotateCcw, Trophy,
   Zap, Info, Clock, Target, Award, TrendingDown, ChevronLeft, ChevronRight,
@@ -56,7 +56,7 @@ export default function DashboardPage() {
     const newPlan = [...userData.plan];
     const currentWeek = currentWeekView - 1;
     const day = newPlan[currentWeek].days[dayIndex];
-    
+
     day.exercises[exerciseIndex].completed = !day.exercises[exerciseIndex].completed;
 
     setUserData({ ...userData, plan: newPlan });
@@ -141,7 +141,7 @@ export default function DashboardPage() {
   const currentWeekData = plan[currentWeekView - 1];
   const streak = calculateStreak();
   const firstName = currentUser?.displayName?.split(' ')[0] || 'Titán';
-  
+
   // Enhanced progress data with more weeks
   const progressData = [
     { name: 'Sem 1', peso: profile.weight, calorias: macros.calories - 100 },
@@ -162,7 +162,7 @@ export default function DashboardPage() {
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
       {/* Enhanced Header with Progress Badge */}
-      <header className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl p-6 shadow-xl border border-blue-500">
+      <header className="bg-gradient-to-r from-blue-600/80 to-purple-600/80 backdrop-blur-md rounded-2xl p-6 shadow-xl border border-blue-500/50">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-3xl font-black text-white mb-2 flex items-center gap-3">
@@ -212,28 +212,28 @@ export default function DashboardPage() {
 
       {/* Enhanced Macros Cards with Tooltips */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <MacroCard 
-          title="Proteína" 
-          value={`${macros.protein}g`} 
-          color="text-blue-400" 
+        <MacroCard
+          title="Proteína"
+          value={`${macros.protein}g`}
+          color="text-blue-400"
           icon={<Dumbbell />}
           tooltip="Esencial para construir y reparar músculo. Consume después del entrenamiento."
           bgColor="from-blue-900/30 to-blue-800/30"
           borderColor="border-blue-800"
         />
-        <MacroCard 
-          title="Carbohidratos" 
-          value={`${macros.carbs}g`} 
-          color="text-yellow-400" 
+        <MacroCard
+          title="Carbohidratos"
+          value={`${macros.carbs}g`}
+          color="text-yellow-400"
           icon={<Utensils />}
           tooltip="Tu principal fuente de energía. Consume antes del entrenamiento."
           bgColor="from-yellow-900/30 to-yellow-800/30"
           borderColor="border-yellow-800"
         />
-        <MacroCard 
-          title="Grasas" 
-          value={`${macros.fat}g`} 
-          color="text-red-400" 
+        <MacroCard
+          title="Grasas"
+          value={`${macros.fat}g`}
+          color="text-red-400"
           icon={<Flame />}
           tooltip="Importante para hormonas y absorción de vitaminas. Prefiere grasas saludables."
           bgColor="from-red-900/30 to-red-800/30"
@@ -243,11 +243,11 @@ export default function DashboardPage() {
 
       {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
+
         {/* Workout Section (2 cols) */}
         <div className="lg:col-span-2 space-y-6">
           {/* Week Navigation */}
-          <div className="flex items-center justify-between bg-gray-800 rounded-xl p-4 border border-gray-700">
+          <div className="flex items-center justify-between glass-card rounded-xl p-4 border border-gray-700/50">
             <button
               onClick={() => changeWeek('prev')}
               disabled={currentWeekView === 1}
@@ -271,24 +271,22 @@ export default function DashboardPage() {
           {/* Interactive Calendar View */}
           <div className="space-y-3">
             {currentWeekData.days.map((day, dayIndex) => (
-              <div 
-                key={dayIndex} 
-                className={`bg-gray-800 rounded-xl border transition-all ${
-                  expandedDay === dayIndex ? 'border-blue-600 shadow-lg' : 'border-gray-700'
-                }`}
+              <div
+                key={dayIndex}
+                className={`glass-card rounded-xl border transition-all ${expandedDay === dayIndex ? 'border-blue-600 shadow-lg' : 'border-gray-700/50'
+                  }`}
               >
-                <div 
+                <div
                   onClick={() => toggleDayExpand(dayIndex)}
                   className="flex justify-between items-center p-5 cursor-pointer hover:bg-gray-700/50 transition rounded-t-xl"
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold ${
-                      day.isRest 
-                        ? 'bg-gray-700 text-gray-400' 
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold ${day.isRest
+                        ? 'bg-gray-700 text-gray-400'
                         : day.exercises?.every(ex => ex.completed)
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-blue-600 text-white'
-                    }`}>
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-blue-600 text-white'
+                      }`}>
                       {dayIndex + 1}
                     </div>
                     <div>
@@ -359,7 +357,7 @@ export default function DashboardPage() {
         {/* Sidebar (Progress & Achievements) */}
         <div className="space-y-6">
           {/* Enhanced Progress Chart */}
-          <div className="bg-gray-800 rounded-xl p-6 border border-gray-700 shadow-lg">
+          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
             <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
               <TrendingDown className="w-6 h-6 text-blue-400" />
               Progreso de Peso
@@ -369,32 +367,32 @@ export default function DashboardPage() {
                 <AreaChart data={progressData}>
                   <defs>
                     <linearGradient id="colorPeso" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8}/>
-                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0}/>
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8} />
+                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                   <XAxis dataKey="name" stroke="#9CA3AF" style={{ fontSize: '12px' }} />
                   <YAxis stroke="#9CA3AF" style={{ fontSize: '12px' }} />
-                  <Tooltip 
+                  <Tooltip
                     contentStyle={{ backgroundColor: '#1F2937', border: 'none', borderRadius: '8px' }}
                     itemStyle={{ color: '#fff' }}
                     labelStyle={{ color: '#9CA3AF' }}
                   />
-                  <Line 
-                    type="monotone" 
-                    dataKey="peso" 
-                    stroke="#3B82F6" 
-                    strokeWidth={3} 
-                    dot={{ r: 5, fill: '#3B82F6', strokeWidth: 2, stroke: '#1F2937' }} 
+                  <Line
+                    type="monotone"
+                    dataKey="peso"
+                    stroke="#3B82F6"
+                    strokeWidth={3}
+                    dot={{ r: 5, fill: '#3B82F6', strokeWidth: 2, stroke: '#1F2937' }}
                     activeDot={{ r: 7 }}
                   />
-                  <Area 
-                    type="monotone" 
-                    dataKey="peso" 
-                    stroke="#3B82F6" 
-                    fillOpacity={1} 
-                    fill="url(#colorPeso)" 
+                  <Area
+                    type="monotone"
+                    dataKey="peso"
+                    stroke="#3B82F6"
+                    fillOpacity={1}
+                    fill="url(#colorPeso)"
                     strokeWidth={3}
                   />
                 </AreaChart>
@@ -480,7 +478,7 @@ function MacroCard({ title, value, color, icon, tooltip, bgColor, borderColor })
   const [showTooltip, setShowTooltip] = useState(false);
 
   return (
-    <div className={`bg-gradient-to-br ${bgColor} p-5 rounded-xl border ${borderColor} shadow-lg relative`}>
+    <div className={`bg-gradient-to-br ${bgColor} backdrop-blur-sm p-5 rounded-xl border ${borderColor} shadow-lg relative`}>
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -518,11 +516,10 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
   };
 
   return (
-    <div className={`rounded-lg border transition-all ${
-      exercise.completed 
-        ? 'bg-emerald-900/20 border-emerald-800' 
+    <div className={`rounded-lg border transition-all ${exercise.completed
+        ? 'bg-emerald-900/20 border-emerald-800'
         : 'bg-gray-700/50 hover:bg-gray-700 border-gray-700'
-    }`}>
+      }`}>
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
           <button
@@ -535,7 +532,7 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
               <Circle className="w-6 h-6 text-gray-500 hover:text-gray-400 transition" />
             )}
           </button>
-          
+
           <div className="flex-1">
             <div className="flex items-start justify-between mb-2">
               <div>
@@ -620,9 +617,8 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
 
 function AchievementBadge({ icon, title, description, color, locked = false }) {
   return (
-    <div className={`flex items-center gap-3 p-3 bg-gradient-to-r ${color} rounded-lg border ${
-      locked ? 'opacity-40 border-gray-700' : 'border-white/20'
-    }`}>
+    <div className={`flex items-center gap-3 p-3 bg-gradient-to-r ${color} rounded-lg border ${locked ? 'opacity-40 border-gray-700' : 'border-white/20'
+      }`}>
       <div className="text-3xl">{locked ? '🔒' : icon}</div>
       <div className="flex-1">
         <p className="text-white font-bold text-sm">{title}</p>

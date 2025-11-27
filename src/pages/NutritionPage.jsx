@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Camera, Search, Plus, X, Trash2, Flame, 
+import {
+  Camera, Search, Plus, X, Trash2, Flame,
   Droplets, Star, Filter, TrendingUp, AlertTriangle,
   ChefHat, BookOpen, Download, Heart, Utensils, Clock
 } from 'lucide-react';
@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { db } from '../services/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { searchFoods, getCategories } from '../data/foodDatabase';
-import { 
+import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts';
@@ -23,6 +23,7 @@ export default function NutritionPage() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiResult, setAiResult] = useState(null);
+  const [formData, setFormData] = useState(null);
   const [consumedFoods, setConsumedFoods] = useState([]);
   const [mealType, setMealType] = useState('Desayuno');
   const [cameraError, setCameraError] = useState(null);
@@ -42,12 +43,12 @@ export default function NutritionPage() {
   useEffect(() => {
     async function fetchConsumedFoods() {
       if (!currentUser) return;
-      
+
       try {
         const today = new Date().toISOString().split('T')[0];
         const docRef = doc(db, 'nutrition', `${currentUser.uid}_${today}`);
         const docSnap = await getDoc(docRef);
-        
+
         if (docSnap.exists()) {
           const data = docSnap.data();
           setConsumedFoods(data.foods || []);
@@ -80,7 +81,7 @@ export default function NutritionPage() {
         console.error("Error loading consumed foods:", error);
       }
     }
-    
+
     fetchConsumedFoods();
   }, [currentUser]);
 
@@ -95,11 +96,11 @@ export default function NutritionPage() {
 
   async function saveConsumedFoods(foods) {
     if (!currentUser) return;
-    
+
     try {
       const today = new Date().toISOString().split('T')[0];
       const docRef = doc(db, 'nutrition', `${currentUser.uid}_${today}`);
-      
+
       await setDoc(docRef, {
         userId: currentUser.uid,
         date: today,
@@ -115,12 +116,12 @@ export default function NutritionPage() {
   async function startCamera() {
     setCameraError(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { facingMode: 'environment' } 
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
       });
       setVideoStream(stream);
       setShowCamera(true);
-      
+
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -135,15 +136,15 @@ export default function NutritionPage() {
 
   function capturePhoto() {
     if (!videoRef.current || !canvasRef.current) return;
-    
+
     const video = videoRef.current;
     const canvas = canvasRef.current;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    
+
     const ctx = canvas.getContext('2d');
     ctx.drawImage(video, 0, 0);
-    
+
     canvas.toBlob((blob) => {
       const file = new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' });
       handleImageFile(file);
@@ -183,14 +184,14 @@ export default function NutritionPage() {
 
   async function analyzeImage(file) {
     setIsAnalyzing(true);
-    
+
     try {
       const reader = new FileReader();
       reader.readAsDataURL(file);
-      
+
       reader.onloadend = async () => {
         const base64Image = reader.result;
-        
+
         const response = await fetch('/api/analyze-food', {
           method: 'POST',
           headers: {
@@ -205,6 +206,15 @@ export default function NutritionPage() {
 
         const data = await response.json();
         setAiResult(data);
+        setFormData({
+          name: data.name,
+          calories: data.calories,
+          protein: data.protein,
+          carbs: data.carbs,
+          fat: data.fat,
+          description: data.description || '',
+          healthTips: data.healthTips || ''
+        });
         setLastScannedFood(data);
         setIsAnalyzing(false);
       };
@@ -219,35 +229,51 @@ export default function NutritionPage() {
         fat: 10
       };
       setAiResult(fallbackResult);
+      setFormData({
+        ...fallbackResult,
+        description: 'No se pudo generar una descripción.',
+        healthTips: 'Intenta subir una imagen más clara.'
+      });
       setLastScannedFood(fallbackResult);
     }
   }
 
-  function addAiResultToLog() {
-    if (!aiResult) return;
-    
+  function handleFormChange(e) {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: name === 'name' || name === 'description' || name === 'healthTips' ? value : Number(value)
+    }));
+  }
+
+  function saveFormToLog() {
+    if (!formData) return;
+
     const newFood = {
       id: generateFoodId(),
-      name: aiResult.name,
-      cal: aiResult.calories,
-      p: aiResult.protein,
-      c: aiResult.carbs,
-      f: aiResult.fat,
+      name: formData.name,
+      cal: formData.calories,
+      p: formData.protein,
+      c: formData.carbs,
+      f: formData.fat,
+      description: formData.description,
+      healthTips: formData.healthTips,
       mealType: mealType,
       timestamp: new Date().toISOString(),
       source: 'ai'
     };
-    
+
     const updatedFoods = [...consumedFoods, newFood];
     setConsumedFoods(updatedFoods);
     saveConsumedFoods(updatedFoods);
-    
+
     clearImage();
   }
 
   function clearImage() {
     setSelectedImage(null);
     setAiResult(null);
+    setFormData(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -265,7 +291,7 @@ export default function NutritionPage() {
       timestamp: new Date().toISOString(),
       source: 'manual'
     };
-    
+
     const updatedFoods = [...consumedFoods, newFood];
     setConsumedFoods(updatedFoods);
     saveConsumedFoods(updatedFoods);
@@ -278,8 +304,8 @@ export default function NutritionPage() {
   }
 
   const toggleFavorite = (foodId) => {
-    setFavorites(prev => 
-      prev.includes(foodId) 
+    setFavorites(prev =>
+      prev.includes(foodId)
         ? prev.filter(id => id !== foodId)
         : [...prev, foodId]
     );
@@ -301,8 +327,8 @@ export default function NutritionPage() {
   }
 
   if (filterType === 'vegetarian') {
-    filteredFoods = filteredFoods.filter(f => 
-      !f.name.toLowerCase().includes('pollo') && 
+    filteredFoods = filteredFoods.filter(f =>
+      !f.name.toLowerCase().includes('pollo') &&
       !f.name.toLowerCase().includes('carne') &&
       !f.name.toLowerCase().includes('pescado')
     );
@@ -378,9 +404,9 @@ export default function NutritionPage() {
           </h3>
           <span className="text-sm text-blue-300">{new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
         </div>
-        
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-          <MacroRing 
+          <MacroRing
             label="Calorías"
             current={Math.round(totals.cal)}
             target={userMacros.calories}
@@ -388,7 +414,7 @@ export default function NutritionPage() {
             color="#f97316"
             unit="kcal"
           />
-          <MacroRing 
+          <MacroRing
             label="Proteína"
             current={Math.round(totals.p)}
             target={userMacros.protein}
@@ -396,7 +422,7 @@ export default function NutritionPage() {
             color="#10b981"
             unit="g"
           />
-          <MacroRing 
+          <MacroRing
             label="Carbohidratos"
             current={Math.round(totals.c)}
             target={userMacros.carbs}
@@ -404,7 +430,7 @@ export default function NutritionPage() {
             color="#eab308"
             unit="g"
           />
-          <MacroRing 
+          <MacroRing
             label="Grasas"
             current={Math.round(totals.f)}
             target={userMacros.fat}
@@ -427,7 +453,7 @@ export default function NutritionPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                   <XAxis dataKey="day" stroke="#9CA3AF" style={{ fontSize: '12px' }} />
                   <YAxis stroke="#9CA3AF" style={{ fontSize: '12px' }} />
-                  <Tooltip 
+                  <Tooltip
                     contentStyle={{ backgroundColor: '#1F2937', border: 'none', borderRadius: '8px' }}
                     itemStyle={{ color: '#fff' }}
                   />
@@ -442,31 +468,31 @@ export default function NutritionPage() {
       {/* AI Camera Section - Enhanced */}
       <div className="bg-gradient-to-br from-emerald-900/50 to-teal-900/50 rounded-2xl p-6 border border-emerald-800 relative overflow-hidden shadow-xl">
         <div className="relative z-10">
-          <input 
-            type="file" 
-            accept="image/*" 
-            className="hidden" 
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
             ref={fileInputRef}
             onChange={handleFileChange}
           />
-          
+
           {showCamera ? (
             <div className="space-y-4">
-              <video 
-                ref={videoRef} 
-                autoPlay 
+              <video
+                ref={videoRef}
+                autoPlay
                 playsInline
                 className="w-full max-w-md mx-auto rounded-lg"
               />
               <canvas ref={canvasRef} className="hidden" />
               <div className="flex gap-3 justify-center">
-                <button 
+                <button
                   onClick={capturePhoto}
                   className="bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-6 rounded-full transition shadow-lg"
                 >
                   📸 Capturar Foto
                 </button>
-                <button 
+                <button
                   onClick={stopCamera}
                   className="bg-gray-600 hover:bg-gray-500 text-white font-bold py-3 px-6 rounded-full transition"
                 >
@@ -485,7 +511,7 @@ export default function NutritionPage() {
                   </p>
                 </div>
               </div>
-              
+
               {/* Last Scanned Food Preview */}
               {lastScannedFood && (
                 <div className="mb-4 bg-gray-800/50 backdrop-blur-sm rounded-lg p-3 border border-emerald-700">
@@ -507,14 +533,14 @@ export default function NutritionPage() {
                 <p className="text-yellow-300 text-sm mb-4 text-center">{cameraError}</p>
               )}
               <div className="flex gap-3 justify-center flex-wrap">
-                <button 
+                <button
                   onClick={handleCameraClick}
                   className="bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 px-8 rounded-full shadow-lg transition transform hover:scale-105 flex items-center gap-2"
                 >
                   <Camera size={20} />
                   Abrir Cámara
                 </button>
-                <button 
+                <button
                   onClick={() => fileInputRef.current?.click()}
                   className="bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 px-8 rounded-full shadow-lg transition flex items-center gap-2"
                 >
@@ -527,65 +553,132 @@ export default function NutritionPage() {
             <div className="max-w-md mx-auto space-y-4">
               <div className="relative rounded-xl overflow-hidden shadow-2xl border-2 border-emerald-500">
                 <img src={selectedImage} alt="Preview" className="w-full h-64 object-cover" />
-                <button 
+                <button
                   onClick={clearImage}
                   className="absolute top-2 right-2 bg-black/70 hover:bg-black/90 text-white p-2 rounded-full transition"
                 >
                   <X size={20} />
                 </button>
               </div>
-              
+
               {isAnalyzing ? (
                 <div className="text-center py-4">
                   <div className="animate-spin mx-auto w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full mb-2"></div>
                   <p className="text-emerald-200">Analizando imagen con IA...</p>
                 </div>
-              ) : aiResult ? (
-                <div className="bg-gray-800/50 backdrop-blur-sm rounded-lg p-4 space-y-3">
-                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                    <Utensils size={20} className="text-emerald-400" />
-                    {aiResult.name}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div className="text-center p-3 bg-orange-900/30 rounded-lg border border-orange-800">
-                      <p className="text-gray-400 text-xs">Calorías</p>
-                      <p className="text-orange-400 font-bold text-lg">{aiResult.calories}</p>
-                      <p className="text-xs text-gray-500">kcal</p>
+              ) : formData ? (
+                <div className="bg-gray-800/50 backdrop-blur-sm rounded-lg p-6 space-y-4 border border-emerald-700/50">
+                  <div className="flex justify-between items-start">
+                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                      <Utensils size={20} className="text-emerald-400" />
+                      Editar Información Nutricional
+                    </h3>
+                  </div>
+
+                  {/* Name Input */}
+                  <div>
+                    <label className="block text-xs text-gray-400 mb-1">Nombre del Plato</label>
+                    <input
+                      type="text"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleFormChange}
+                      className="w-full bg-gray-700/50 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-emerald-500 outline-none transition"
+                    />
+                  </div>
+
+                  {/* Macros Grid */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 bg-orange-900/20 rounded-lg border border-orange-800/50">
+                      <label className="block text-xs text-orange-300 mb-1">Calorías (kcal)</label>
+                      <input
+                        type="number"
+                        name="calories"
+                        value={formData.calories}
+                        onChange={handleFormChange}
+                        className="w-full bg-transparent border-b border-orange-800 text-orange-400 font-bold text-lg focus:outline-none focus:border-orange-500 text-center"
+                      />
                     </div>
-                    <div className="text-center p-3 bg-emerald-900/30 rounded-lg border border-emerald-800">
-                      <p className="text-gray-400 text-xs">Proteína</p>
-                      <p className="text-emerald-400 font-bold text-lg">{aiResult.protein}</p>
-                      <p className="text-xs text-gray-500">g</p>
+                    <div className="p-3 bg-emerald-900/20 rounded-lg border border-emerald-800/50">
+                      <label className="block text-xs text-emerald-300 mb-1">Proteína (g)</label>
+                      <input
+                        type="number"
+                        name="protein"
+                        value={formData.protein}
+                        onChange={handleFormChange}
+                        className="w-full bg-transparent border-b border-emerald-800 text-emerald-400 font-bold text-lg focus:outline-none focus:border-emerald-500 text-center"
+                      />
                     </div>
-                    <div className="text-center p-3 bg-yellow-900/30 rounded-lg border border-yellow-800">
-                      <p className="text-gray-400 text-xs">Carbohidratos</p>
-                      <p className="text-yellow-400 font-bold text-lg">{aiResult.carbs}</p>
-                      <p className="text-xs text-gray-500">g</p>
+                    <div className="p-3 bg-yellow-900/20 rounded-lg border border-yellow-800/50">
+                      <label className="block text-xs text-yellow-300 mb-1">Carbohidratos (g)</label>
+                      <input
+                        type="number"
+                        name="carbs"
+                        value={formData.carbs}
+                        onChange={handleFormChange}
+                        className="w-full bg-transparent border-b border-yellow-800 text-yellow-400 font-bold text-lg focus:outline-none focus:border-yellow-500 text-center"
+                      />
                     </div>
-                    <div className="text-center p-3 bg-red-900/30 rounded-lg border border-red-800">
-                      <p className="text-gray-400 text-xs">Grasas</p>
-                      <p className="text-red-400 font-bold text-lg">{aiResult.fat}</p>
-                      <p className="text-xs text-gray-500">g</p>
+                    <div className="p-3 bg-red-900/20 rounded-lg border border-red-800/50">
+                      <label className="block text-xs text-red-300 mb-1">Grasas (g)</label>
+                      <input
+                        type="number"
+                        name="fat"
+                        value={formData.fat}
+                        onChange={handleFormChange}
+                        className="w-full bg-transparent border-b border-red-800 text-red-400 font-bold text-lg focus:outline-none focus:border-red-500 text-center"
+                      />
                     </div>
                   </div>
-                  
-                  <select 
-                    value={mealType}
-                    onChange={(e) => setMealType(e.target.value)}
-                    className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2.5 text-white font-medium"
-                  >
-                    {mealTypes.map(type => (
-                      <option key={type} value={type}>{type}</option>
-                    ))}
-                  </select>
-                  
-                  <button 
-                    onClick={addAiResultToLog}
-                    className="w-full bg-emerald-500 hover:bg-emerald-400 text-white font-bold py-3 rounded-lg transition flex items-center justify-center gap-2"
-                  >
-                    <Plus size={20} />
-                    Agregar a Mi Registro
-                  </button>
+
+                  {/* Description & Tips */}
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs text-gray-400 mb-1 flex items-center gap-1">
+                        <BookOpen size={12} /> Descripción
+                      </label>
+                      <textarea
+                        name="description"
+                        value={formData.description}
+                        onChange={handleFormChange}
+                        rows="2"
+                        className="w-full bg-gray-700/50 border border-gray-600 rounded-lg px-3 py-2 text-sm text-gray-300 focus:ring-2 focus:ring-emerald-500 outline-none transition resize-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-emerald-300 mb-1 flex items-center gap-1">
+                        <Heart size={12} /> Tips Saludables
+                      </label>
+                      <textarea
+                        name="healthTips"
+                        value={formData.healthTips}
+                        onChange={handleFormChange}
+                        rows="2"
+                        className="w-full bg-emerald-900/10 border border-emerald-800/50 rounded-lg px-3 py-2 text-sm text-emerald-200 focus:ring-2 focus:ring-emerald-500 outline-none transition resize-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <label className="block text-xs text-gray-400 mb-1">Tipo de Comida</label>
+                    <select
+                      value={mealType}
+                      onChange={(e) => setMealType(e.target.value)}
+                      className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2.5 text-white font-medium mb-4"
+                    >
+                      {mealTypes.map(type => (
+                        <option key={type} value={type}>{type}</option>
+                      ))}
+                    </select>
+
+                    <button
+                      onClick={saveFormToLog}
+                      className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-3 rounded-xl transition shadow-lg flex items-center justify-center gap-2 transform active:scale-95"
+                    >
+                      <Plus size={20} />
+                      Guardar en Mi Registro
+                    </button>
+                  </div>
                 </div>
               ) : null}
             </div>
@@ -603,12 +696,12 @@ export default function NutritionPage() {
               <Search className="w-5 h-5 text-blue-400" />
               Buscar Alimento
             </h3>
-            
+
             <div className="relative mb-4">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
-              <input 
-                type="text" 
-                placeholder="Buscar (ej: Pollo, Arroz, Manzana...)" 
+              <input
+                type="text"
+                placeholder="Buscar (ej: Pollo, Arroz, Manzana...)"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-gray-700 border border-gray-600 rounded-lg pl-10 pr-4 py-3 text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 outline-none transition"
@@ -617,7 +710,7 @@ export default function NutritionPage() {
 
             {/* Filters */}
             <div className="grid md:grid-cols-3 gap-3 mb-4">
-              <select 
+              <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
                 className="bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white focus:ring-2 focus:ring-blue-500 outline-none"
@@ -627,7 +720,7 @@ export default function NutritionPage() {
                 ))}
               </select>
 
-              <select 
+              <select
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value)}
                 className="bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white focus:ring-2 focus:ring-blue-500 outline-none"
@@ -637,7 +730,7 @@ export default function NutritionPage() {
                 <option value="high_protein">💪 Alto en Proteína</option>
               </select>
 
-              <select 
+              <select
                 value={mealType}
                 onChange={(e) => setMealType(e.target.value)}
                 className="bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white focus:ring-2 focus:ring-blue-500 outline-none"
@@ -659,8 +752,8 @@ export default function NutritionPage() {
                         onClick={() => toggleFavorite(food.id)}
                         className="opacity-0 group-hover:opacity-100 transition"
                       >
-                        <Star 
-                          size={16} 
+                        <Star
+                          size={16}
                           className={favorites.includes(food.id) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-400'}
                         />
                       </button>
@@ -669,7 +762,7 @@ export default function NutritionPage() {
                       🔥 {food.cal} kcal • 💪 P: {food.p}g • 🍞 C: {food.c}g • 🧈 G: {food.f}g
                     </p>
                   </div>
-                  <button 
+                  <button
                     onClick={() => addFoodToLog(food)}
                     className="p-2.5 bg-blue-600 hover:bg-blue-500 rounded-full text-white transition flex-shrink-0 shadow-md"
                     title="Agregar a registro"
@@ -701,7 +794,7 @@ export default function NutritionPage() {
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {recommendedRecipes.map(recipe => (
-                <div 
+                <div
                   key={recipe.id}
                   className="bg-gray-800/50 rounded-lg p-4 hover:bg-gray-800 transition cursor-pointer border border-gray-700 hover:border-purple-600 group"
                 >
@@ -731,7 +824,7 @@ export default function NutritionPage() {
               <Utensils className="w-5 h-5 text-emerald-400" />
               Mi Registro de Hoy
             </h3>
-            
+
             {consumedFoods.length === 0 ? (
               <div className="text-center py-12">
                 <Utensils className="w-16 h-16 text-gray-600 mx-auto mb-3" />
@@ -751,14 +844,14 @@ export default function NutritionPage() {
                 {['Desayuno', 'Almuerzo', 'Cena', 'Snack'].map(meal => {
                   const mealFoods = consumedFoods.filter(f => f.mealType === meal);
                   if (mealFoods.length === 0) return null;
-                  
+
                   const mealTotals = mealFoods.reduce((acc, f) => ({
                     cal: acc.cal + f.cal,
                     p: acc.p + f.p,
                     c: acc.c + f.c,
                     f: acc.f + f.f
                   }), { cal: 0, p: 0, c: 0, f: 0 });
-                  
+
                   return (
                     <div key={meal} className="space-y-2">
                       <div className="flex items-center justify-between border-b border-gray-700 pb-2">
@@ -784,7 +877,7 @@ export default function NutritionPage() {
                               {new Date(food.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
                             </p>
                           </div>
-                          <button 
+                          <button
                             onClick={() => removeFoodFromLog(food.id)}
                             className="p-1.5 bg-red-600/20 hover:bg-red-600/40 rounded text-red-400 transition flex-shrink-0"
                             title="Eliminar"
@@ -814,18 +907,17 @@ export default function NutritionPage() {
                 <button
                   key={i}
                   onClick={() => updateHydration(i + 1)}
-                  className={`w-12 h-12 rounded-lg transition text-xl ${
-                    i < hydrationGlasses 
-                      ? 'bg-cyan-500 text-white shadow-lg' 
+                  className={`w-12 h-12 rounded-lg transition text-xl ${i < hydrationGlasses
+                      ? 'bg-cyan-500 text-white shadow-lg'
                       : 'bg-gray-700 text-gray-500 hover:bg-gray-600'
-                  }`}
+                    }`}
                 >
                   💧
                 </button>
               ))}
             </div>
             <div className="w-full bg-gray-700 rounded-full h-3 mb-2">
-              <div 
+              <div
                 className="bg-gradient-to-r from-cyan-500 to-blue-500 h-3 rounded-full transition-all duration-300"
                 style={{ width: `${(hydrationGlasses / 8) * 100}%` }}
               ></div>
