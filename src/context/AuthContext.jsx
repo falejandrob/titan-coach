@@ -20,9 +20,24 @@ export function AuthProvider({ children }) {
   const [hasPlan, setHasPlan] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  function loginWithGoogle() {
+  async function loginWithGoogle() {
     const provider = new GoogleAuthProvider();
-    return signInWithPopup(auth, provider);
+    try {
+      const result = await signInWithPopup(auth, provider);
+      return result;
+    } catch (error) {
+      console.error('Login error:', error);
+      if (error.code === 'auth/popup-blocked') {
+        throw new Error('El popup fue bloqueado. Por favor, permite los popups para este sitio.');
+      } else if (error.code === 'auth/popup-closed-by-user') {
+        throw new Error('Login cancelado.');
+      } else if (error.code === 'auth/unauthorized-domain') {
+        throw new Error('Dominio no autorizado. Configura Firebase correctamente.');
+      } else if (error.code === 'auth/network-request-failed') {
+        throw new Error('Error de conexión. Verifica tu internet.');
+      }
+      throw error;
+    }
   }
 
   function logout() {
@@ -31,26 +46,26 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
-      
-      if (user) {
-        // Verificar si el usuario ya tiene un plan
-        try {
+      try {
+        setCurrentUser(user);
+        
+        if (user) {
+          // Verificar si el usuario ya tiene un plan
           const userDoc = await getDoc(doc(db, 'users', user.uid));
           if (userDoc.exists() && userDoc.data().hasPlan) {
             setHasPlan(true);
           } else {
             setHasPlan(false);
           }
-        } catch (error) {
-          console.error("Error checking user plan:", error);
+        } else {
           setHasPlan(false);
         }
-      } else {
+      } catch (error) {
+        console.error("Error checking user plan:", error);
         setHasPlan(false);
+      } finally {
+        setLoading(false);
       }
-      
-      setLoading(false);
     });
 
     return unsubscribe;

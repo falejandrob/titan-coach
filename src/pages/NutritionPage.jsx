@@ -22,7 +22,6 @@ export default function NutritionPage() {
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const [selectedImage, setSelectedImage] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [aiResult, setAiResult] = useState(null);
   const [formData, setFormData] = useState(null);
   const [consumedFoods, setConsumedFoods] = useState([]);
   const [mealType, setMealType] = useState('Desayuno');
@@ -178,7 +177,6 @@ export default function NutritionPage() {
   function handleImageFile(file) {
     const imageUrl = URL.createObjectURL(file);
     setSelectedImage(imageUrl);
-    setAiResult(null);
     analyzeImage(file);
   }
 
@@ -205,7 +203,6 @@ export default function NutritionPage() {
         }
 
         const data = await response.json();
-        setAiResult(data);
         setFormData({
           name: data.name,
           calories: data.calories,
@@ -228,7 +225,6 @@ export default function NutritionPage() {
         carbs: 40,
         fat: 10
       };
-      setAiResult(fallbackResult);
       setFormData({
         ...fallbackResult,
         description: 'No se pudo generar una descripción.',
@@ -272,7 +268,6 @@ export default function NutritionPage() {
 
   function clearImage() {
     setSelectedImage(null);
-    setAiResult(null);
     setFormData(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';

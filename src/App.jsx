@@ -107,18 +107,31 @@ function AppLayout({ children }) {
 }
 
 function LoginPage() {
-  const { loginWithGoogle, currentUser } = useAuth();
+  const { loginWithGoogle, currentUser, loading } = useAuth();
   const [error, setError] = React.useState('');
+  const [loggingIn, setLoggingIn] = React.useState(false);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
+        <div className="text-white text-xl">Cargando...</div>
+      </div>
+    );
+  }
 
   if (currentUser) return <Navigate to="/dashboard" />;
 
   const handleLogin = async () => {
+    if (loggingIn) return;
+    
     try {
       setError('');
+      setLoggingIn(true);
       await loginWithGoogle();
     } catch (err) {
       console.error("Login failed:", err);
-      setError('No se pudo iniciar sesión. Verifica tu conexión o intenta más tarde.');
+      setError(err.message || 'No se pudo iniciar sesión. Verifica tu conexión o intenta más tarde.');
+      setLoggingIn(false);
     }
   };
 
@@ -139,10 +152,15 @@ function LoginPage() {
 
       <button
         onClick={handleLogin}
-        className="flex items-center gap-3 bg-white text-gray-900 px-8 py-4 rounded-full font-bold text-lg shadow-lg hover:bg-gray-100 transition transform hover:scale-105"
+        disabled={loggingIn}
+        className={`flex items-center gap-3 bg-white text-gray-900 px-8 py-4 rounded-full font-bold text-lg shadow-lg transition transform ${
+          loggingIn 
+            ? 'opacity-50 cursor-not-allowed' 
+            : 'hover:bg-gray-100 hover:scale-105'
+        }`}
       >
         <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-6 h-6" alt="Google" />
-        Continuar con Google
+        {loggingIn ? 'Iniciando sesión...' : 'Continuar con Google'}
       </button>
     </div>
   );

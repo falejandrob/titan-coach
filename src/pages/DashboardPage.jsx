@@ -77,9 +77,10 @@ export default function DashboardPage() {
   const timerIntervals = React.useRef({});
 
   useEffect(() => {
+    const intervals = timerIntervals.current;
     return () => {
       // Cleanup timers on unmount
-      Object.values(timerIntervals.current).forEach(clearInterval);
+      Object.values(intervals).forEach(clearInterval);
     };
   }, []);
 
