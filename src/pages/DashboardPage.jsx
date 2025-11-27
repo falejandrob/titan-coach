@@ -350,59 +350,75 @@ export default function DashboardPage() {
             {currentWeekData.days.map((day, dayIndex) => (
               <div
                 key={dayIndex}
-                className={`glass-card rounded-xl border transition-all ${expandedDay === dayIndex ? 'border-blue-600 shadow-lg' : 'border-gray-700/50'
+                onClick={() => setExpandedDay(expandedDay === dayIndex ? null : dayIndex)}
+                className={`glass-card rounded-xl border transition-all cursor-pointer ${expandedDay === dayIndex ? 'border-blue-600 shadow-lg' : 'border-gray-700/50'
                   }`}
-                    ) : (
-            <ChevronDown className="w-6 h-6 text-gray-400" />
-                    )}
-          </div>
-        </div>
-
-        {expandedDay === dayIndex && (
-          <div className="p-5 pt-0 space-y-3 animate-fadeIn">
-            {day.isRest ? (
-              <div className="bg-gradient-to-r from-gray-700/30 to-gray-600/30 rounded-lg p-6 text-center border border-gray-700">
-                <Activity className="w-12 h-12 text-blue-400 mx-auto mb-3" />
-                <p className="text-gray-300 font-medium mb-2">Día de Descanso Activo</p>
-                <p className="text-sm text-gray-400 mb-4">Recupérate para mañana. Actividades sugeridas:</p>
-                <div className="flex flex-wrap gap-2 justify-center">
-                  <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                    🚶 Caminata 30 min
-                  </span>
-                  <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                    🧘 Yoga o Estiramiento
-                  </span>
-                  <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
-                    🏊 Natación ligera
-                  </span>
+              >
+                <div className="p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${day.isRest ? 'bg-gray-700 text-gray-400' : 'bg-blue-600 text-white'
+                      }`}>
+                      {dayIndex + 1}
+                    </div>
+                    <div>
+                      <h3 className="text-white font-bold">{day.dayName || `Día ${dayIndex + 1}`}</h3>
+                      <p className="text-sm text-gray-400">
+                        {day.isRest ? 'Descanso' : `${day.exercises?.length || 0} Ejercicios`}
+                      </p>
+                    </div>
+                  </div>
+                  {expandedDay === dayIndex ? (
+                    <ChevronUp className="w-6 h-6 text-blue-400" />
+                  ) : (
+                    <ChevronDown className="w-6 h-6 text-gray-400" />
+                  )}
                 </div>
+
+                {expandedDay === dayIndex && (
+                  <div className="px-4 pb-4 border-t border-gray-700/50 pt-4 space-y-3 animate-fadeIn">
+                    {day.isRest ? (
+                      <div className="bg-gradient-to-r from-gray-700/30 to-gray-600/30 rounded-lg p-6 text-center border border-gray-700">
+                        <Activity className="w-12 h-12 text-blue-400 mx-auto mb-3" />
+                        <p className="text-gray-300 font-medium mb-2">Día de Descanso Activo</p>
+                        <p className="text-sm text-gray-400 mb-4">Recupérate para mañana. Actividades sugeridas:</p>
+                        <div className="flex flex-wrap gap-2 justify-center">
+                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                            🚶 Caminata 30 min
+                          </span>
+                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                            🧘 Yoga o Estiramiento
+                          </span>
+                          <span className="px-3 py-1.5 bg-blue-900/30 text-blue-300 rounded-full text-sm border border-blue-800">
+                            🏊 Natación ligera
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      day.exercises?.map((ex, exIndex) => (
+                        <ExerciseCard
+                          key={exIndex}
+                          exercise={ex}
+                          onToggle={() => handleToggleExercise(dayIndex, exIndex)}
+                          timer={exerciseTimers[`timer_${dayIndex}_${exIndex}`] || 60}
+                          isRunning={isTimerRunning[`timer_${dayIndex}_${exIndex}`] || false}
+                          onStartTimer={() => startTimer(`${dayIndex}_${exIndex}`, 60)}
+                          onPauseTimer={() => pauseTimer(`${dayIndex}_${exIndex}`)}
+                          onResetTimer={() => resetTimer(`${dayIndex}_${exIndex}`, 60)}
+                          formatTime={formatTime}
+                        />
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
-            ) : (
-              day.exercises?.map((ex, exIndex) => (
-                <ExerciseCard
-                  key={exIndex}
-                  exercise={ex}
-                  onToggle={() => handleToggleExercise(dayIndex, exIndex)}
-                  timer={exerciseTimers[`timer_${dayIndex}_${exIndex}`] || 60}
-                  isRunning={isTimerRunning[`timer_${dayIndex}_${exIndex}`] || false}
-                  onStartTimer={() => startTimer(`${dayIndex}_${exIndex}`, 60)}
-                  onPauseTimer={() => pauseTimer(`${dayIndex}_${exIndex}`)}
-                  onResetTimer={() => resetTimer(`${dayIndex}_${exIndex}`, 60)}
-                  formatTime={formatTime}
-                />
-              ))
-            )}
-          </div>
-        )}
-      </div>
             ))}
-    </div>
+          </div>
         </div >
 
-    {/* Sidebar (Progress & Achievements) */ }
-    < div className = "space-y-6" >
-      {/* Enhanced Progress Chart */ }
-      < div className = "glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg" >
+        {/* Sidebar (Progress & Achievements) */}
+        < div className="space-y-6" >
+          {/* Enhanced Progress Chart */}
+          < div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg" >
             <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
               <TrendingDown className="w-6 h-6 text-blue-400" />
               Progreso de Peso
@@ -450,8 +466,8 @@ export default function DashboardPage() {
             </div>
           </div >
 
-    {/* Achievements & Rewards */ }
-    < div className = "bg-gradient-to-br from-purple-900/50 to-pink-900/50 rounded-xl p-6 border border-purple-800 shadow-lg" >
+          {/* Achievements & Rewards */}
+          < div className="bg-gradient-to-br from-purple-900/50 to-pink-900/50 rounded-xl p-6 border border-purple-800 shadow-lg" >
             <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
               <Trophy className="w-6 h-6 text-yellow-400" />
               Logros y Recompensas
@@ -495,8 +511,8 @@ export default function DashboardPage() {
             </div>
           </div >
 
-    {/* Calorie Tracking Mini Card */ }
-    < div className = "bg-gradient-to-br from-orange-900/50 to-red-900/50 rounded-xl p-6 border border-orange-800 shadow-lg" >
+          {/* Calorie Tracking Mini Card */}
+          < div className="bg-gradient-to-br from-orange-900/50 to-red-900/50 rounded-xl p-6 border border-orange-800 shadow-lg" >
             <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
               <Flame className="w-6 h-6 text-orange-400" />
               Meta Calórica

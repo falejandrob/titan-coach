@@ -110,6 +110,18 @@ export default function ProfilePage() {
       }, { merge: true });
 
       setUserData({ ...userData, profile: newProfile, macros: newMacros });
+      setIsEditing(false);
+      alert('Perfil y macros actualizados correctamente');
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      alert('Error al actualizar el perfil');
+    }
+  };
+
+  // Steps persistence
+  const saveSteps = async (newSteps) => {
+    if (!currentUser) return;
+    try {
       const today = new Date().toISOString().split('T')[0];
       const stepsRef = doc(db, 'activity', `${currentUser.uid}_${today}`);
       await setDoc(stepsRef, {
@@ -127,6 +139,51 @@ export default function ProfilePage() {
     const newSteps = dailySteps + 100;
     setDailySteps(newSteps);
     saveSteps(newSteps);
+  };
+
+  const handleResetPlan = async () => {
+    try {
+      const docRef = doc(db, 'users', currentUser.uid);
+      // Eliminamos los campos relacionados con el plan
+      await updateDoc(docRef, {
+        plan: deleteField(),
+        macros: deleteField(),
+        hasPlan: false,
+        startDate: deleteField(),
+        currentWeek: 1,
+        currentDay: 1
+      });
+
+      // Actualizamos el estado local y redirigimos
+      setHasPlan(false);
+      setShowResetModal(false);
+      navigate('/onboarding');
+    } catch (error) {
+      console.error("Error resetting plan:", error);
+      alert("Hubo un error al reiniciar el plan.");
+    }
+  };
+
+  const handleResetOnboarding = async () => {
+    try {
+      const docRef = doc(db, 'users', currentUser.uid);
+      await updateDoc(docRef, {
+        plan: deleteField(),
+        profile: deleteField(),
+        macros: deleteField(),
+        hasPlan: false,
+        startDate: deleteField(),
+        currentWeek: 1,
+        currentDay: 1
+      });
+
+      setHasPlan(false);
+      setShowOnboardingModal(false);
+      navigate('/onboarding');
+    } catch (error) {
+      console.error("Error resetting onboarding:", error);
+      alert("Hubo un error al reiniciar el onboarding.");
+    }
   };
 
   // Calculate weekly progress
@@ -378,142 +435,111 @@ export default function ProfilePage() {
             <div className="bg-gray-900/50 rounded-xl p-4 border border-gray-700">
               <h3 className="text-sm font-bold text-gray-300 mb-3 flex items-center gap-2">
                 <TrendingDown size={16} className="text-blue-400" />
-                Progreso de la Semana Actual
+                Progreso del Plan
               </h3>
-              <div className="flex items-center gap-6">
-                <div className="w-32 h-32">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={progressData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={35}
-                        outerRadius={55}
-                        paddingAngle={2}
-                        dataKey="value"
-                      >
-                        {progressData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index]} />
-                        ))}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="flex-1">
-                  <p className="text-3xl font-black text-emerald-400 mb-1">{weeklyProgress}%</p>
-                  <p className="text-sm text-gray-400">Ejercicios completados esta semana</p>
-                  <div className="mt-3 w-full bg-gray-700 rounded-full h-2.5">
-                    <div
-                      className="bg-gradient-to-r from-emerald-500 to-blue-500 h-2.5 rounded-full transition-all duration-500"
-                      style={{ width: `${weeklyProgress}%` }}
-                    ></div>
-                  </div>
-                </div>
+              <div className="h-48">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={progressData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={40}
+                      outerRadius={60}
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {progressData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
-
-              {/* Progress indicator */}
-              <div className="p-4 bg-gray-700/30 rounded-xl border border-gray-700/50">
-                <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-2">Progreso Semanal</p>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 h-2 bg-gray-600 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 rounded-full transition-all duration-500"
-                      style={{ width: `${weeklyProgress}%` }}
-                    ></div>
-                  </div>
-                  <span className="text-sm text-white font-bold">{weeklyProgress}%</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="grid md:grid-cols-2 gap-3 mt-6">
-              <button
-                onClick={() => setShowResetModal(true)}
-                className="py-3 px-4 border border-yellow-800 text-yellow-400 bg-yellow-900/20 rounded-lg hover:bg-yellow-900/30 transition font-medium flex items-center justify-center gap-2"
-              >
-                <RefreshCw size={18} />
-                Reiniciar Progreso
-              </button>
-              <button
-                onClick={() => setShowOnboardingModal(true)}
-                className="py-3 px-4 border border-red-800 text-red-400 bg-red-900/20 rounded-lg hover:bg-red-900/30 transition font-medium flex items-center justify-center gap-2"
-              >
-                <AlertCircle size={18} />
-                Reiniciar Onboarding
-              </button>
             </div>
           </div>
         </div>
 
-        {/* Right Column - Widgets */}
+        {/* Right Column - Actions */}
         <div className="space-y-6">
-          {/* Hydration Widget */}
-          <div className="bg-gradient-to-br from-blue-900/50 to-cyan-900/50 rounded-xl p-6 border border-blue-800 shadow-lg">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Droplets className="text-cyan-400" size={22} />
-                Hidratación
-              </h3>
-            </div>
-            <p className="text-sm text-blue-200 mb-4">Meta: 8 vasos de agua (2L)</p>
-            <div className="flex gap-2 mb-3 flex-wrap">
-              {[...Array(8)].map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => updateHydration(i + 1)}
-                  className={`w-10 h-10 rounded-lg transition ${i < hydrationGlasses
-                    ? 'bg-cyan-500 text-white'
-                    : 'bg-gray-700 text-gray-500 hover:bg-gray-600'
-                    }`}
-                >
-                  💧
-                </button>
-              ))}
-            </div>
-            <div className="w-full bg-gray-700 rounded-full h-2.5">
-              <div
-                className="bg-gradient-to-r from-cyan-500 to-blue-500 h-2.5 rounded-full transition-all"
-                style={{ width: `${(hydrationGlasses / 8) * 100}%` }}
-              ></div>
-            </div>
-            <p className="text-xs text-blue-300 mt-2">{hydrationGlasses}/8 vasos completados</p>
-          </div>
-
-          {/* Steps Counter Widget */}
-          <div className="bg-gradient-to-br from-purple-900/50 to-pink-900/50 rounded-xl p-6 border border-purple-800 shadow-lg">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Activity className="text-purple-400" size={22} />
-                Pasos de Hoy
-              </h3>
-            </div>
-            <div className="text-center">
-              <p className="text-4xl font-black text-purple-400 mb-1">{dailySteps.toLocaleString()}</p>
-              <p className="text-sm text-purple-200">de 10,000 pasos</p>
-              <div className="mt-3 w-full bg-gray-700 rounded-full h-2.5">
-                <div
-                  className="bg-gradient-to-r from-purple-500 to-pink-500 h-2.5 rounded-full transition-all"
-                  style={{ width: `${Math.min((dailySteps / 10000) * 100, 100)}%` }}
-                ></div>
+          {/* Daily Steps */}
+          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
+            <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+              <Activity className="text-yellow-500" size={24} /> Pasos Diarios
+            </h2>
+            <div className="flex items-end justify-between mb-4">
+              <div>
+                <p className="text-4xl font-bold text-white">{dailySteps}</p>
+                <p className="text-gray-400 text-sm">pasos hoy</p>
               </div>
               <button
                 onClick={handleUpdateSteps}
-                className="mt-4 w-full py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition font-medium"
+                className="bg-yellow-600 hover:bg-yellow-500 text-white p-3 rounded-xl transition shadow-lg shadow-yellow-900/20"
               >
-                Actualizar Pasos
+                <RefreshCw size={20} />
               </button>
             </div>
+            <div className="w-full bg-gray-700 rounded-full h-2">
+              <div
+                className="bg-yellow-500 h-2 rounded-full transition-all duration-500"
+                style={{ width: `${Math.min((dailySteps / 10000) * 100, 100)}%` }}
+              ></div>
+            </div>
+            <p className="text-right text-xs text-gray-400 mt-1">Meta: 10,000</p>
+          </div>
+
+          {/* Hydration */}
+          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
+            <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+              <Droplets className="text-blue-500" size={24} /> Hidratación
+            </h2>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex gap-1">
+                {[...Array(8)].map((_, i) => (
+                  <div
+                    key={i}
+                    className={`w-3 h-8 rounded-full ${i < hydrationGlasses ? 'bg-blue-500' : 'bg-gray-700'
+                      } transition-all duration-300`}
+                  ></div>
+                ))}
+              </div>
+              <span className="text-2xl font-bold text-white">{hydrationGlasses}/8</span>
+            </div>
+            <button
+              onClick={() => updateHydration(1)}
+              className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold transition shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2"
+            >
+              <Droplets size={20} /> Registrar Vaso
+            </button>
           </div>
 
           {/* Daily Tip */}
-          <div className="bg-gradient-to-br from-emerald-900/50 to-green-900/50 rounded-xl p-6 border border-emerald-800 shadow-lg">
-            <div className="flex items-center gap-3 mb-3">
-              <Lightbulb className="text-yellow-400" size={28} />
-              <h3 className="text-lg font-bold text-white">Consejo del Día</h3>
+          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg bg-gradient-to-br from-purple-900/20 to-blue-900/20">
+            <h2 className="text-xl font-bold text-white mb-3 flex items-center gap-2">
+              <Lightbulb className="text-yellow-400" size={24} /> Consejo del Día
+            </h2>
+            <p className="text-gray-300 italic">"{currentTip}"</p>
+          </div>
+
+          {/* Danger Zone */}
+          <div className="glass-card rounded-xl p-6 border border-red-900/30 shadow-lg">
+            <h2 className="text-xl font-bold text-red-400 mb-4 flex items-center gap-2">
+              <AlertCircle size={24} /> Zona de Peligro
+            </h2>
+            <div className="space-y-3">
+              <button
+                onClick={() => setShowResetModal(true)}
+                className="w-full py-3 bg-gray-800 hover:bg-red-900/20 text-red-400 border border-red-900/30 rounded-xl font-medium transition flex items-center justify-center gap-2"
+              >
+                <RefreshCw size={18} /> Reiniciar Progreso del Plan
+              </button>
+              <button
+                onClick={() => setShowOnboardingModal(true)}
+                className="w-full py-3 bg-red-900/20 hover:bg-red-900/40 text-red-400 border border-red-900/50 rounded-xl font-medium transition flex items-center justify-center gap-2"
+              >
+                <LogOut size={18} /> Reiniciar Todo (Onboarding)
+              </button>
             </div>
-            <p className="text-sm text-emerald-100 leading-relaxed">{currentTip}</p>
           </div>
         </div>
       </div>

@@ -5,32 +5,17 @@ import { useNavigate } from 'react-router-dom';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useAuth } from '../../context/AuthContext';
-import { generatePlan } from '../../utils/planGenerator';
-
 const validationSchema = Yup.object({
   weight: Yup.number().required('El peso es requerido').positive(),
   height: Yup.number().required('La altura es requerida').positive(),
   age: Yup.number().required('La edad es requerida').positive().integer(),
-  import React from 'react';
-  import { useFormik } from 'formik';
-  import * as Yup from 'yup';
-  import { useNavigate } from 'react-router-dom';
-  import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-  import { db } from '../../services/firebase';
-  import { useAuth } from '../../context/AuthContext';
-  import { generatePlan } from '../../utils/planGenerator';
+  gender: Yup.string().required('El género es requerido'),
+  activityLevel: Yup.string().required('El nivel de actividad es requerido'),
+  goal: Yup.string().required('El objetivo es requerido'),
+  location: Yup.string().required('El lugar es requerido'),
+});
 
-  const validationSchema = Yup.object({
-    weight: Yup.number().required('El peso es requerido').positive(),
-    height: Yup.number().required('La altura es requerida').positive(),
-    age: Yup.number().required('La edad es requerida').positive().integer(),
-    gender: Yup.string().required('El género es requerido'),
-    activityLevel: Yup.string().required('El nivel de actividad es requerido'),
-    goal: Yup.string().required('El objetivo es requerido'),
-    location: Yup.string().required('El lugar es requerido'),
-  });
-
-  export default function OnboardingForm() {
+export default function OnboardingForm() {
   const { currentUser, setHasPlan } = useAuth();
   const navigate = useNavigate();
 
@@ -82,8 +67,8 @@ const validationSchema = Yup.object({
     },
   });
 
-  return(
-    <div className = "min-h-screen bg-gray-900 text-white flex items-center justify-center p-4" >
+  return (
+    <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center p-4" >
       <div className="max-w-2xl w-full bg-gray-800 rounded-xl shadow-2xl p-8 border border-gray-700">
         <h2 className="text-3xl font-bold text-center mb-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">
           Configura tu Plan Titán
