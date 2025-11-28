@@ -252,6 +252,40 @@ export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) 
     }
 }
 
+const MEAL_TYPE_LOOKUP = {
+    breakfast: 1,
+    desayuno: 1,
+    almuerzo: 2,
+    lunch: 2,
+    comida: 2,
+    dinner: 3,
+    cena: 3,
+    snack: 4,
+    merienda: 4
+};
+
+function sanitizeFloat(value) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function resolveMealType(foodItem) {
+    const rawType = foodItem?.mealType;
+
+    if (typeof rawType === 'number' && rawType >= 0 && rawType <= 5) {
+        return rawType;
+    }
+
+    if (typeof rawType === 'string') {
+        const normalized = rawType.toLowerCase();
+        if (MEAL_TYPE_LOOKUP[normalized]) {
+            return MEAL_TYPE_LOOKUP[normalized];
+        }
+    }
+
+    return 3; // Default to dinner to match previous behavior
+}
+
 /**
  * Writes Nutrition (Calories & Macros) to Google Fit.
  */
@@ -269,7 +303,10 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
             return false;
         }
 
-        // Google Fit nutrition format requires very specific structure
+        // Google Fit nutrition format requires the exact field order: nutrition map, meal_type (enum), food_item string
+        const mealType = resolveMealType(foodItem);
+        const mealName = foodItem?.name || foodItem?.displayName || 'Comida registrada';
+
         const body = {
             "minStartTimeNs": (startTimeMs * 1000000).toString(),
             "maxEndTimeNs": (endTimeMs * 1000000).toString(),
@@ -281,14 +318,14 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
                 "value": [
                     {
                         "mapVal": [
-                            { "key": "nutrients.calories", "value": { "fpVal": Number(foodItem.cal) || 0 } },
-                            { "key": "nutrients.protein", "value": { "fpVal": Number(foodItem.p) || 0 } },
-                            { "key": "nutrients.fat.total", "value": { "fpVal": Number(foodItem.f) || 0 } },
-                            { "key": "nutrients.carbs.total", "value": { "fpVal": Number(foodItem.c) || 0 } }
+                            { "key": "nutrients.calories", "value": { "fpVal": sanitizeFloat(foodItem?.cal ?? foodItem?.calories) } },
+                            { "key": "nutrients.protein", "value": { "fpVal": sanitizeFloat(foodItem?.p ?? foodItem?.protein) } },
+                            { "key": "nutrients.fat.total", "value": { "fpVal": sanitizeFloat(foodItem?.f ?? foodItem?.fat) } },
+                            { "key": "nutrients.carbs.total", "value": { "fpVal": sanitizeFloat(foodItem?.c ?? foodItem?.carbs) } }
                         ]
                     },
-                    { "strVal": foodItem.name || "Comida" }, // Meal name
-                    { "intVal": 3 } // MealType: 1=breakfast, 2=lunch, 3=dinner, 4=snack
+                    { "intVal": mealType },
+                    { "strVal": mealName }
                 ]
             }]
         };
@@ -302,8 +339,15 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
         });
 
         if (!response.ok) {
-            const errorData = await response.json();
-            console.error("❌ Error writing nutrition:", errorData);
+            const rawError = await response.text();
+            let errorData;
+            try {
+                errorData = JSON.parse(rawError);
+            } catch (parseErr) {
+                errorData = { raw: rawError };
+            }
+
+            console.error(`❌ Error writing nutrition (${response.status}):`, errorData);
             console.error("Request body:", JSON.stringify(body, null, 2));
             return false;
         }

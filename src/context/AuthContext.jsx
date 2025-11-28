@@ -3,6 +3,7 @@ import { auth, db } from '../services/firebase';
 import {
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   onAuthStateChanged
 } from 'firebase/auth';
@@ -22,24 +23,29 @@ export function AuthProvider({ children }) {
 
   async function loginWithGoogle() {
     const provider = new GoogleAuthProvider();
-    // Scopes are now handled by Google Identity Services (GIS) in googleFitService.js
-    // We only need basic profile info here for Firebase Auth
+    provider.setCustomParameters({ prompt: 'select_account' });
 
     try {
-      const result = await signInWithPopup(auth, provider);
-      // Token management is now handled by googleFitService.js
-      return result;
+      return await signInWithPopup(auth, provider);
     } catch (error) {
       console.error('Login error:', error);
-      if (error.code === 'auth/popup-blocked') {
-        throw new Error('El popup fue bloqueado. Por favor, permite los popups para este sitio.');
-      } else if (error.code === 'auth/popup-closed-by-user') {
+
+      // Popup blockers (mostly on mobile Safari) break signInWithPopup. Fallback to redirect.
+      if (error?.code === 'auth/popup-blocked' || error?.code === 'auth/operation-not-supported-in-this-environment') {
+        console.warn('Popup blocked, falling back to redirect login flow');
+        return signInWithRedirect(auth, provider);
+      }
+
+      if (error?.code === 'auth/popup-closed-by-user') {
         throw new Error('Login cancelado.');
-      } else if (error.code === 'auth/unauthorized-domain') {
+      }
+      if (error?.code === 'auth/unauthorized-domain') {
         throw new Error('Dominio no autorizado. Configura Firebase correctamente.');
-      } else if (error.code === 'auth/network-request-failed') {
+      }
+      if (error?.code === 'auth/network-request-failed') {
         throw new Error('Error de conexión. Verifica tu internet.');
       }
+
       throw error;
     }
   }
