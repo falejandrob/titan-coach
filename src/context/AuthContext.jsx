@@ -3,7 +3,6 @@ import { auth, db } from '../services/firebase';
 import {
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
   onAuthStateChanged
 } from 'firebase/auth';
@@ -30,28 +29,23 @@ export function AuthProvider({ children }) {
     } catch (error) {
       console.error('Login error:', error);
 
-      // Popup blockers (mostly on mobile Safari) break signInWithPopup. Fallback to redirect.
-      if (error?.code === 'auth/popup-blocked' || error?.code === 'auth/operation-not-supported-in-this-environment') {
-        console.warn('Popup blocked, falling back to redirect login flow');
-        return signInWithRedirect(auth, provider);
-      }
+      // Map Firebase error codes to user-friendly messages
+      const errorMessages = {
+        'auth/popup-blocked': 'El popup fue bloqueado. Permite popups para este sitio.',
+        'auth/popup-closed-by-user': 'Login cancelado.',
+        'auth/unauthorized-domain': 'Dominio no autorizado. Configura Firebase correctamente.',
+        'auth/network-request-failed': 'Error de conexión. Verifica tu internet.',
+        'auth/cancelled-popup-request': 'Login cancelado.'
+      };
 
-      if (error?.code === 'auth/popup-closed-by-user') {
-        throw new Error('Login cancelado.');
-      }
-      if (error?.code === 'auth/unauthorized-domain') {
-        throw new Error('Dominio no autorizado. Configura Firebase correctamente.');
-      }
-      if (error?.code === 'auth/network-request-failed') {
-        throw new Error('Error de conexión. Verifica tu internet.');
-      }
-
-      throw error;
+      throw new Error(errorMessages[error?.code] || error.message || 'Error desconocido');
     }
   }
 
   function logout() {
-    // localStorage.removeItem('google_access_token'); // Managed by service now
+    // Clear Google Fit tokens on logout
+    localStorage.removeItem('google_access_token');
+    localStorage.removeItem('google_token_expiry');
     return signOut(auth);
   }
 

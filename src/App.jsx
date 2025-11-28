@@ -14,21 +14,20 @@ function PrivateRoute({ children }) {
   const { currentUser, loading, hasPlan } = useAuth();
   const location = useLocation();
 
-  if (loading) return <div className="min-h-screen bg-gray-900 flex items-center justify-center text-white">Cargando...</div>;
-
-  if (!currentUser) {
-    return <Navigate to="/login" />;
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
+        <div className="animate-spin w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full" />
+      </div>
+    );
   }
 
-  // Si el usuario no tiene plan y no está en onboarding, redirigir a onboarding
-  if (!hasPlan && location.pathname !== '/onboarding') {
-    return <Navigate to="/onboarding" />;
-  }
+  if (!currentUser) return <Navigate to="/login" replace />;
 
-  // Si el usuario tiene plan y trata de ir a onboarding, redirigir a dashboard
-  if (hasPlan && location.pathname === '/onboarding') {
-    return <Navigate to="/dashboard" />;
-  }
+  // Handle onboarding flow
+  const isOnboarding = location.pathname === '/onboarding';
+  if (!hasPlan && !isOnboarding) return <Navigate to="/onboarding" replace />;
+  if (hasPlan && isOnboarding) return <Navigate to="/dashboard" replace />;
 
   return children;
 }
@@ -114,13 +113,13 @@ function LoginPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-900 flex items-center justify-center">
-        <div className="text-white text-xl">Cargando...</div>
+        <div className="animate-spin w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full" />
       </div>
     );
   }
 
   if (currentUser) {
-    return <Navigate to={hasPlan ? "/dashboard" : "/onboarding"} />;
+    return <Navigate to={hasPlan ? "/dashboard" : "/onboarding"} replace />;
   }
 
   const handleLogin = async () => {
@@ -130,9 +129,10 @@ function LoginPage() {
       setError('');
       setLoggingIn(true);
       await loginWithGoogle();
+      // Navigation happens automatically via currentUser state change
     } catch (err) {
       console.error("Login failed:", err);
-      setError(err.message || 'No se pudo iniciar sesión. Verifica tu conexión o intenta más tarde.');
+      setError(err.message || 'No se pudo iniciar sesión.');
       setLoggingIn(false);
     }
   };
@@ -156,12 +156,14 @@ function LoginPage() {
         onClick={handleLogin}
         disabled={loggingIn}
         className={`flex items-center gap-3 bg-white text-gray-900 px-8 py-4 rounded-full font-bold text-lg shadow-lg transition transform ${
-          loggingIn 
-            ? 'opacity-50 cursor-not-allowed' 
-            : 'hover:bg-gray-100 hover:scale-105'
+          loggingIn ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-100 hover:scale-105'
         }`}
       >
-        <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-6 h-6" alt="Google" />
+        {loggingIn ? (
+          <div className="animate-spin w-6 h-6 border-2 border-gray-400 border-t-transparent rounded-full" />
+        ) : (
+          <img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-6 h-6" alt="Google" />
+        )}
         {loggingIn ? 'Iniciando sesión...' : 'Continuar con Google'}
       </button>
     </div>
