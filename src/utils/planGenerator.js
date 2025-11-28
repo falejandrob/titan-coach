@@ -110,7 +110,7 @@ export function generatePlan(userData) {
         const dayExercises = day.type.map(type => {
           const list = selectedExercises[type];
           // Rotación simple de ejercicios
-          const exName = list[(w + index) % list.length];
+          const exName = list[(w - 1 + index) % list.length];
           return {
             name: exName,
             sets: sets,
