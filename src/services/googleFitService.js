@@ -64,6 +64,49 @@ async function createHydrationDataSource() {
 
 /**
  * Writes hydration data to Google Fit.
+ */
+export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) {
+    const token = getAccessToken();
+    if (!token) return;
+
+    try {
+        // 1. Get the correct Data Source ID (Custom one is preferred for writing)
+        const dataSourceId = await createHydrationDataSource();
+        if (!dataSourceId) {
+            console.error("Failed to get Hydration Data Source ID");
+            return;
+        }
+
+        // Construct the dataset ID: startTime-endTime (nanoseconds)
+        const startTime = (timestamp * 1000000).toString();
+        const endTime = ((timestamp + 1000) * 1000000).toString(); // +1 second duration
+
+        const body = {
+            "minStartTimeNs": startTime,
+            "maxEndTimeNs": endTime,
+            "dataSourceId": dataSourceId,
+            "point": [{
+                "startTimeNanos": startTime,
+                "endTimeNanos": endTime,
+                "dataTypeName": "com.google.hydration",
+                "value": [{ "fpVal": liters }]
+            }]
+        };
+
+        const response = await fetch(`https://www.googleapis.com/fitness/v1/users/me/dataSources/${dataSourceId}/datasets/${startTime}-${endTime}`, {
+            method: 'PATCH',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+
+        if (!response.ok) {
+            console.error("Error writing hydration:", await response.json());
+        }
+    } catch (e) {
+        console.error("Exception writing hydration:", e);
+    }
+}
+
 /**
  * Writes Nutrition (Calories & Macros) to Google Fit.
  */
