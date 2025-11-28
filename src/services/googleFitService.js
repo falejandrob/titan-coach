@@ -293,9 +293,9 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
     try {
         const token = await getValidToken();
         
-        // IMPORTANT: Use milliseconds, not nanoseconds for nutrition data
-        const startTimeMs = timestamp;
-        const endTimeMs = timestamp + 1000; // +1 second
+        // Use milliseconds converted to nanoseconds
+        const startTimeNs = (timestamp * 1000000).toString();
+        const endTimeNs = ((timestamp + 1000) * 1000000).toString(); // +1 second
         
         const dataSourceId = await createNutritionDataSource();
         if (!dataSourceId) {
@@ -303,34 +303,51 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
             return false;
         }
 
-        // Google Fit nutrition format requires the exact field order: nutrition map, meal_type (enum), food_item string
+        // Google Fit nutrition format - correct field order and keys
         const mealType = resolveMealType(foodItem);
         const mealName = foodItem?.name || foodItem?.displayName || 'Comida registrada';
 
+        // Build nutrients map with Google Fit's expected keys
+        const nutrientsMap = [];
+        
+        const calories = sanitizeFloat(foodItem?.cal ?? foodItem?.calories);
+        const protein = sanitizeFloat(foodItem?.p ?? foodItem?.protein);
+        const fat = sanitizeFloat(foodItem?.f ?? foodItem?.fat);
+        const carbs = sanitizeFloat(foodItem?.c ?? foodItem?.carbs);
+
+        // Only add non-zero values to avoid API rejection
+        if (calories > 0) {
+            nutrientsMap.push({ "key": "calories", "value": { "fpVal": calories } });
+        }
+        if (protein > 0) {
+            nutrientsMap.push({ "key": "protein", "value": { "fpVal": protein } });
+        }
+        if (fat > 0) {
+            nutrientsMap.push({ "key": "fat.total", "value": { "fpVal": fat } });
+        }
+        if (carbs > 0) {
+            nutrientsMap.push({ "key": "carbs.total", "value": { "fpVal": carbs } });
+        }
+
         const body = {
-            "minStartTimeNs": (startTimeMs * 1000000).toString(),
-            "maxEndTimeNs": (endTimeMs * 1000000).toString(),
+            "minStartTimeNs": startTimeNs,
+            "maxEndTimeNs": endTimeNs,
             "dataSourceId": dataSourceId,
             "point": [{
-                "startTimeNanos": (startTimeMs * 1000000).toString(),
-                "endTimeNanos": (endTimeMs * 1000000).toString(),
+                "startTimeNanos": startTimeNs,
+                "endTimeNanos": endTimeNs,
                 "dataTypeName": "com.google.nutrition",
                 "value": [
-                    {
-                        "mapVal": [
-                            { "key": "nutrients.calories", "value": { "fpVal": sanitizeFloat(foodItem?.cal ?? foodItem?.calories) } },
-                            { "key": "nutrients.protein", "value": { "fpVal": sanitizeFloat(foodItem?.p ?? foodItem?.protein) } },
-                            { "key": "nutrients.fat.total", "value": { "fpVal": sanitizeFloat(foodItem?.f ?? foodItem?.fat) } },
-                            { "key": "nutrients.carbs.total", "value": { "fpVal": sanitizeFloat(foodItem?.c ?? foodItem?.carbs) } }
-                        ]
-                    },
+                    { "mapVal": nutrientsMap },
                     { "intVal": mealType },
                     { "strVal": mealName }
                 ]
             }]
         };
 
-        const url = `https://www.googleapis.com/fitness/v1/users/me/dataSources/${encodeURIComponent(dataSourceId)}/datasets/${(startTimeMs * 1000000).toString()}-${(endTimeMs * 1000000).toString()}`;
+        console.log("📤 Sending nutrition to Google Fit:", JSON.stringify(body, null, 2));
+
+        const url = `https://www.googleapis.com/fitness/v1/users/me/dataSources/${encodeURIComponent(dataSourceId)}/datasets/${startTimeNs}-${endTimeNs}`;
         
         const response = await fetch(url, {
             method: 'PATCH',
@@ -352,7 +369,9 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
             console.error("Request body:", JSON.stringify(body, null, 2));
             return false;
         }
-        console.log("✅ Nutrición guardada en Google Fit:", foodItem.name);
+        
+        const responseData = await response.json();
+        console.log("✅ Nutrición guardada en Google Fit:", mealName, responseData);
         return true;
 
     } catch (e) {

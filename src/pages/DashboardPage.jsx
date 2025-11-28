@@ -761,9 +761,9 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
                 <div>
                   <p className="text-gray-400 font-semibold mb-1">Modificaciones:</p>
                   <p className="text-xs text-gray-400">
-                    <span className="text-green-400">Principiante:</span> Reduce las repeticiones a {Math.floor(exercise.reps * 0.7)}
+                    <span className="text-green-400">Principiante:</span> Reduce las repeticiones un 30%
                     <br />
-                    <span className="text-red-400">Avanzado:</span> Aumenta a {exercise.reps + 5} reps o añade peso
+                    <span className="text-red-400">Avanzado:</span> Aumenta las repeticiones o añade peso
                   </p>
                 </div>
               </div>

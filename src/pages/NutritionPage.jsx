@@ -562,10 +562,10 @@ export default function NutritionPage() {
                   <div key={food.id} className="flex items-center justify-between p-4 bg-gray-800 rounded-2xl border border-gray-700 hover:border-gray-600 transition group">
                     <div className="flex items-center gap-4">
                       <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-xl">
-                        {food.mealType === 'Desayuno' && '🌅'}
-                        {food.mealType === 'Almuerzo' && '☀️'}
-                        {food.mealType === 'Cena' && '🌙'}
-                        {food.mealType === 'Snack' && '🍎'}
+                        {food.mealType === 'Desayuno' ? '🌅' :
+                         food.mealType === 'Almuerzo' ? '☀️' :
+                         food.mealType === 'Cena' ? '🌙' :
+                         food.mealType === 'Snack' ? '🍎' : '🍽️'}
                       </div>
                       <div>
                         <h4 className="font-bold text-white">{food.name}</h4>

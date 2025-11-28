@@ -518,10 +518,11 @@ export default function ProfilePage() {
               <span className="text-2xl font-bold text-white">{hydrationGlasses}/8</span>
             </div>
             <button
-              onClick={() => updateHydration(hydrationGlasses + 1)}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold transition shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2"
+              onClick={() => updateHydration(Math.min(hydrationGlasses + 1, 8))}
+              disabled={hydrationGlasses >= 8}
+              className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold transition shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2"
             >
-              <Droplets size={20} /> Registrar Vaso
+              <Droplets size={20} /> {hydrationGlasses >= 8 ? 'Meta alcanzada 🎉' : 'Registrar Vaso'}
             </button>
           </div>
 
