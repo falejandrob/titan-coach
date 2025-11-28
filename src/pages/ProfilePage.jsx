@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNutrition } from '../hooks/useNutrition';
 import { useGoogleFit } from '../hooks/useGoogleFit';
 import { db } from '../services/firebase';
-import { doc, getDoc, updateDoc, deleteField, setDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, deleteField, setDoc, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import {
   User, Settings, LogOut, RefreshCw, MapPin, Target,
   Scale, Ruler, Calendar, Activity, Home, Flame,
@@ -153,6 +153,17 @@ export default function ProfilePage() {
     saveSteps(newSteps);
   };
 
+  // Helper to delete all documents in a collection for current user
+  const deleteUserCollectionDocs = async (collectionName) => {
+    const q = query(
+      collection(db, collectionName),
+      where('userId', '==', currentUser.uid)
+    );
+    const snapshot = await getDocs(q);
+    const deletePromises = snapshot.docs.map(docSnap => deleteDoc(docSnap.ref));
+    await Promise.all(deletePromises);
+  };
+
   const handleResetPlan = async () => {
     try {
       const docRef = doc(db, 'users', currentUser.uid);
@@ -179,6 +190,8 @@ export default function ProfilePage() {
   const handleResetOnboarding = async () => {
     try {
       const docRef = doc(db, 'users', currentUser.uid);
+      
+      // Borrar datos del usuario principal
       await updateDoc(docRef, {
         plan: deleteField(),
         profile: deleteField(),
@@ -189,6 +202,14 @@ export default function ProfilePage() {
         currentDay: 1
       });
 
+      // Borrar todos los registros de nutrición del usuario
+      await deleteUserCollectionDocs('nutrition');
+      
+      // Borrar todos los registros de actividad del usuario
+      await deleteUserCollectionDocs('activity');
+
+      // Limpiar estado local
+      setDailySteps(0);
       setHasPlan(false);
       setShowOnboardingModal(false);
       navigate('/onboarding');
