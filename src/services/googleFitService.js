@@ -1,4 +1,50 @@
 
+// Helper to get Google Access Token
+const getAccessToken = () => localStorage.getItem('google_access_token');
+
+/**
+ * Helper to find or create a data source.
+ */
+async function getOrCreateDataSource(body) {
+    const token = getAccessToken();
+    if (!token) return null;
+
+    try {
+        // 1. List existing data sources first to avoid 409 Conflict logs
+        const listResponse = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataSources', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (listResponse.ok) {
+            const listData = await listResponse.json();
+            // Find match based on Stream Name and Data Type
+            const match = listData.dataSource.find(ds =>
+                ds.dataStreamName === body.dataStreamName &&
+                ds.dataType.name === body.dataType.name
+            );
+            if (match) {
+                return match.dataStreamId;
+            }
+        }
+
+        // 2. If not found, create it
+        const response = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataSources', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            return data.dataStreamId;
+        }
+
+        console.warn("Failed to create data source:", await response.json());
+        return null;
+
+    } catch (e) {
+        console.error("Error in getOrCreateDataSource:", e);
+        return null;
     }
 }
 
