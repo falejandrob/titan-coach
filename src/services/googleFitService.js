@@ -1,33 +1,105 @@
+// Google Identity Services (GIS) Client
+let tokenClient;
+let accessToken = null;
 
-// Helper to get Google Access Token
-const getAccessToken = () => localStorage.getItem('google_access_token');
+// Scopes required for the app
+const SCOPES = [
+    'https://www.googleapis.com/auth/fitness.activity.read',
+    'https://www.googleapis.com/auth/fitness.body.read',
+    'https://www.googleapis.com/auth/fitness.body.write', // Added for weight/body data
+    'https://www.googleapis.com/auth/fitness.nutrition.read',
+    'https://www.googleapis.com/auth/fitness.nutrition.write',
+    'https://www.googleapis.com/auth/fitness.activity.write'
+].join(' ');
+
+/**
+ * Initialize the GIS Token Client.
+ * Should be called once when the app loads (e.g., in main.jsx or App.jsx).
+ */
+export function initGoogleFitClient() {
+    if (window.google && window.google.accounts) {
+        tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID, // Ensure this is in .env
+            scope: SCOPES,
+            callback: (tokenResponse) => {
+                if (tokenResponse && tokenResponse.access_token) {
+                    accessToken = tokenResponse.access_token;
+                    const expiresIn = tokenResponse.expires_in;
+                    const expiryTime = Date.now() + (expiresIn * 1000);
+                    localStorage.setItem('google_access_token', accessToken);
+                    localStorage.setItem('google_token_expiry', expiryTime);
+                    console.log("Google Fit Token Acquired");
+                }
+            },
+        });
+    } else {
+        console.error("Google Identity Services script not loaded.");
+    }
+}
+
+/**
+ * Retrieves a valid access token, refreshing if necessary.
+ */
+export async function getValidToken() {
+    // 1. Check in-memory or local storage
+    let token = accessToken || localStorage.getItem('google_access_token');
+    const expiry = localStorage.getItem('google_token_expiry');
+
+    // 2. If valid, return it
+    if (token && expiry && Date.now() < Number(expiry)) {
+        return token;
+    }
+
+    // 3. If expired or missing, request a new one
+    return new Promise((resolve, reject) => {
+        if (!tokenClient) {
+            // Try to init if missing (e.g. page reload)
+            initGoogleFitClient();
+            if (!tokenClient) {
+                reject("Google Fit Client not initialized. Call initGoogleFitClient() first.");
+                return;
+            }
+        }
+
+        // Request token (triggers popup if first time, silent if consented)
+        // We override the callback for this specific request to resolve the promise
+        tokenClient.callback = (tokenResponse) => {
+            if (tokenResponse.error) {
+                reject(tokenResponse);
+            } else {
+                accessToken = tokenResponse.access_token;
+                const expiresIn = tokenResponse.expires_in;
+                const expiryTime = Date.now() + (expiresIn * 1000);
+                localStorage.setItem('google_access_token', accessToken);
+                localStorage.setItem('google_token_expiry', expiryTime);
+                resolve(accessToken);
+            }
+        };
+
+        // Request token. prompt: '' attempts silent refresh if possible.
+        tokenClient.requestAccessToken({ prompt: '' });
+    });
+}
 
 /**
  * Helper to find or create a data source.
  */
 async function getOrCreateDataSource(body) {
-    const token = getAccessToken();
-    if (!token) return null;
-
     try {
+        const token = await getValidToken();
+
         // 1. List existing data sources first to avoid 409 Conflict logs
         const listResponse = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataSources', {
             headers: { 'Authorization': `Bearer ${token}` }
         });
-
-        if (listResponse.status === 401) {
-            console.error("Google Access Token expired or invalid.");
-            // Optionally clear the token or notify user
-            // localStorage.removeItem('google_access_token');
-            return null;
-        }
 
         if (listResponse.ok) {
             const listData = await listResponse.json();
             // Find match based on Stream Name and Data Type
             const match = listData.dataSource?.find(ds =>
                 ds.dataStreamName === body.dataStreamName &&
-                ds.dataType.name === body.dataType.name
+                ds.dataType.name === body.dataType.name &&
+                ds.type === body.type // Ensure type matches (raw vs derived)
             );
             if (match) {
                 return match.dataStreamId;
@@ -56,12 +128,12 @@ async function getOrCreateDataSource(body) {
 }
 
 /**
- * Creates a Hydration Data Source if it doesn't exist.
+ * Creates a Hydration Data Source (RAW).
  */
 async function createHydrationDataSource() {
     const body = {
         "dataStreamName": "TitanCoachHydration",
-        "type": "derived",
+        "type": "raw", // Changed to RAW
         "application": { "name": "TitanCoach" },
         "dataType": { "name": "com.google.hydration" },
         "device": { "manufacturer": "TitanCoach", "model": "Web", "type": "phone", "uid": "titan-coach-web-client", "version": "1.0" }
@@ -70,12 +142,12 @@ async function createHydrationDataSource() {
 }
 
 /**
- * Creates a Nutrition Data Source if it doesn't exist.
+ * Creates a Nutrition Data Source (RAW).
  */
 async function createNutritionDataSource() {
     const body = {
         "dataStreamName": "TitanCoachNutrition",
-        "type": "derived",
+        "type": "raw", // Changed to RAW
         "application": { "name": "TitanCoach" },
         "dataType": { "name": "com.google.nutrition" },
         "device": { "manufacturer": "TitanCoach", "model": "Web", "type": "phone", "uid": "titan-coach-web-client", "version": "1.0" }
@@ -84,12 +156,12 @@ async function createNutritionDataSource() {
 }
 
 /**
- * Creates an Activity Data Source if it doesn't exist.
+ * Creates an Activity Data Source (RAW).
  */
 async function createActivityDataSource() {
     const body = {
         "dataStreamName": "TitanCoachActivity",
-        "type": "derived",
+        "type": "raw", // Changed to RAW
         "application": { "name": "TitanCoach" },
         "dataType": { "name": "com.google.activity.segment" },
         "device": { "manufacturer": "TitanCoach", "model": "Web", "type": "phone", "uid": "titan-coach-web-client", "version": "1.0" }
@@ -101,10 +173,8 @@ async function createActivityDataSource() {
  * Writes hydration data to Google Fit.
  */
 export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) {
-    const token = getAccessToken();
-    if (!token) return;
-
     try {
+        const token = await getValidToken();
         const dataSourceId = await createHydrationDataSource();
         if (!dataSourceId) {
             console.error("Failed to get Hydration Data Source ID");
@@ -145,19 +215,15 @@ export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) 
  * Writes Nutrition (Calories & Macros) to Google Fit.
  */
 export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()) {
-    const token = getAccessToken();
-    if (!token) return;
-
     try {
+        const token = await getValidToken();
         const startTime = (timestamp * 1000000).toString();
         const endTime = ((timestamp + 1000) * 1000000).toString();
 
         const dataSourceId = await createNutritionDataSource();
         if (!dataSourceId) {
-             console.error("Failed to get Nutrition Data Source ID");
-             // Fallback to generic if creation fails, though ideally we should fix creation
-             // dataSourceId = "raw:com.google.nutrition:com.google.android.apps.fitness:user_input";
-             return;
+            console.error("Failed to get Nutrition Data Source ID");
+            return;
         }
 
         const body = {
@@ -201,10 +267,8 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
  * Writes Workout (Activity) to Google Fit.
  */
 export async function writeWorkoutToGoogleFit(activityName, durationSeconds, timestamp = Date.now()) {
-    const token = getAccessToken();
-    if (!token) return;
-
     try {
+        const token = await getValidToken();
         const startTime = ((timestamp - (durationSeconds * 1000)) * 1000000).toString();
         const endTime = (timestamp * 1000000).toString();
 
@@ -237,7 +301,7 @@ export async function writeWorkoutToGoogleFit(activityName, durationSeconds, tim
         });
 
         if (!response.ok) {
-             console.error("Error writing workout:", await response.json());
+            console.error("Error writing workout:", await response.json());
         }
 
     } catch (e) {
@@ -246,10 +310,9 @@ export async function writeWorkoutToGoogleFit(activityName, durationSeconds, tim
 }
 
 export async function fetchGoogleFitData(startTime, endTime) {
-    const token = getAccessToken();
-    if (!token) return { steps: 0, calories: 0 };
-
     try {
+        const token = await getValidToken();
+
         const response = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate', {
             method: 'POST',
             headers: {
@@ -268,9 +331,6 @@ export async function fetchGoogleFitData(startTime, endTime) {
         });
 
         if (!response.ok) {
-            if (response.status === 401) {
-                console.error("Google Fit Token Expired");
-            }
             throw new Error(`Google Fit API Error: ${response.statusText}`);
         }
 

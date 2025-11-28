@@ -22,23 +22,12 @@ export function AuthProvider({ children }) {
 
   async function loginWithGoogle() {
     const provider = new GoogleAuthProvider();
-    // Scopes for reading activity (steps, calories)
-    provider.addScope('https://www.googleapis.com/auth/fitness.activity.read');
-    // Scope for reading body data (weight)
-    provider.addScope('https://www.googleapis.com/auth/fitness.body.read');
-    // Scopes for Nutrition (Read & Write for water sync)
-    provider.addScope('https://www.googleapis.com/auth/fitness.nutrition.read');
-    provider.addScope('https://www.googleapis.com/auth/fitness.nutrition.write');
-    // Scope for Activity Write (Workouts)
-    provider.addScope('https://www.googleapis.com/auth/fitness.activity.write');
+    // Scopes are now handled by Google Identity Services (GIS) in googleFitService.js
+    // We only need basic profile info here for Firebase Auth
 
     try {
       const result = await signInWithPopup(auth, provider);
-      const credential = GoogleAuthProvider.credentialFromResult(result);
-      const token = credential?.accessToken;
-      if (token) {
-        localStorage.setItem('google_access_token', token);
-      }
+      // Token management is now handled by googleFitService.js
       return result;
     } catch (error) {
       console.error('Login error:', error);
@@ -56,7 +45,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
-    localStorage.removeItem('google_access_token');
+    // localStorage.removeItem('google_access_token'); // Managed by service now
     return signOut(auth);
   }
 
