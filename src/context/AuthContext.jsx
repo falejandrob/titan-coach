@@ -29,6 +29,8 @@ export function AuthProvider({ children }) {
     // Scopes for Nutrition (Read & Write for water sync)
     provider.addScope('https://www.googleapis.com/auth/fitness.nutrition.read');
     provider.addScope('https://www.googleapis.com/auth/fitness.nutrition.write');
+    // Scope for Activity Write (Workouts)
+    provider.addScope('https://www.googleapis.com/auth/fitness.activity.write');
 
     try {
       const result = await signInWithPopup(auth, provider);
