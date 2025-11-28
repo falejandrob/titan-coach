@@ -69,9 +69,20 @@ export default function NutritionPage() {
   async function startCamera() {
     setCameraError(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' }
-      });
+      // Try back camera first (environment), fallback to any camera
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } }
+        });
+      } catch (err) {
+        // Fallback: try any available camera
+        console.warn("⚠️ Cámara trasera no disponible, usando cámara frontal");
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true
+        });
+      }
+      
       setVideoStream(stream);
       setShowCamera(true);
 
@@ -81,7 +92,7 @@ export default function NutritionPage() {
         }
       }, 100);
     } catch (error) {
-      console.error("Error accessing camera:", error);
+      console.error("❌ Error accessing camera:", error);
       setCameraError("No se pudo acceder a la cámara. Usando selector de archivos.");
       fileInputRef.current?.click();
     }

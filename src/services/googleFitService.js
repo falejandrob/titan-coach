@@ -22,28 +22,49 @@ export function initGoogleFitClient() {
         return;
     }
 
-    if (window.google && window.google.accounts) {
-        tokenClient = window.google.accounts.oauth2.initTokenClient({
-            client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-            scope: SCOPES,
-            callback: (tokenResponse) => {
-                if (tokenResponse && tokenResponse.access_token) {
-                    accessToken = tokenResponse.access_token;
-                    const expiresIn = tokenResponse.expires_in;
-                    const expiryTime = Date.now() + (expiresIn * 1000);
-                    localStorage.setItem('google_access_token', accessToken);
-                    localStorage.setItem('google_token_expiry', expiryTime);
-                    console.log("✅ Google Fit Token Acquired");
-                } else if (tokenResponse.error) {
-                    console.error("❌ Error obteniendo token:", tokenResponse.error);
-                }
-            },
-        });
-        console.log("✅ Google Fit Client inicializado correctamente");
-    } else {
-        // Script might not be loaded yet (async defer). This is fine, getValidToken will retry.
-        console.warn("⚠️ Google Identity Services script no cargado aún. Se reintentará al solicitar token.");
+    const tryInit = () => {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+            tokenClient = window.google.accounts.oauth2.initTokenClient({
+                client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+                scope: SCOPES,
+                callback: (tokenResponse) => {
+                    if (tokenResponse && tokenResponse.access_token) {
+                        accessToken = tokenResponse.access_token;
+                        const expiresIn = tokenResponse.expires_in;
+                        const expiryTime = Date.now() + (expiresIn * 1000);
+                        localStorage.setItem('google_access_token', accessToken);
+                        localStorage.setItem('google_token_expiry', expiryTime);
+                        console.log("✅ Google Fit Token Acquired");
+                    } else if (tokenResponse.error) {
+                        console.error("❌ Error obteniendo token:", tokenResponse.error);
+                    }
+                },
+            });
+            console.log("✅ Google Fit Client inicializado correctamente");
+            return true;
+        }
+        return false;
+    };
+
+    // Try immediate init
+    if (tryInit()) {
+        return;
     }
+
+    // If not available, wait for script to load
+    console.warn("⚠️ Google Identity Services script no cargado aún. Esperando...");
+    let attempts = 0;
+    const maxAttempts = 20; // 10 seconds max
+    
+    const interval = setInterval(() => {
+        attempts++;
+        if (tryInit()) {
+            clearInterval(interval);
+        } else if (attempts >= maxAttempts) {
+            clearInterval(interval);
+            console.error("❌ Google Identity Services script no se pudo cargar después de 10 segundos");
+        }
+    }, 500);
 }
 
 /**
@@ -237,38 +258,44 @@ export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) 
 export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()) {
     try {
         const token = await getValidToken();
-        const startTime = (timestamp * 1000000).toString();
-        const endTime = ((timestamp + 1000) * 1000000).toString();
-
+        
+        // IMPORTANT: Use milliseconds, not nanoseconds for nutrition data
+        const startTimeMs = timestamp;
+        const endTimeMs = timestamp + 1000; // +1 second
+        
         const dataSourceId = await createNutritionDataSource();
         if (!dataSourceId) {
             console.error("❌ Failed to get Nutrition Data Source ID");
             return false;
         }
 
+        // Google Fit nutrition format requires very specific structure
         const body = {
-            "minStartTimeNs": startTime,
-            "maxEndTimeNs": endTime,
+            "minStartTimeNs": (startTimeMs * 1000000).toString(),
+            "maxEndTimeNs": (endTimeMs * 1000000).toString(),
             "dataSourceId": dataSourceId,
             "point": [{
-                "startTimeNanos": startTime,
-                "endTimeNanos": endTime,
+                "startTimeNanos": (startTimeMs * 1000000).toString(),
+                "endTimeNanos": (endTimeMs * 1000000).toString(),
                 "dataTypeName": "com.google.nutrition",
                 "value": [
                     {
                         "mapVal": [
-                            { "key": "calories", "value": { "fpVal": Number(foodItem.cal) || 0 } },
-                            { "key": "protein", "value": { "fpVal": Number(foodItem.p) || 0 } },
-                            { "key": "fat.total", "value": { "fpVal": Number(foodItem.f) || 0 } },
-                            { "key": "carbs.total", "value": { "fpVal": Number(foodItem.c) || 0 } }
+                            { "key": "nutrients.calories", "value": { "fpVal": Number(foodItem.cal) || 0 } },
+                            { "key": "nutrients.protein", "value": { "fpVal": Number(foodItem.p) || 0 } },
+                            { "key": "nutrients.fat.total", "value": { "fpVal": Number(foodItem.f) || 0 } },
+                            { "key": "nutrients.carbs.total", "value": { "fpVal": Number(foodItem.c) || 0 } }
                         ]
                     },
-                    { "intVal": 3 } // MealType: 3 = Lunch/Dinner/etc. (Generic)
+                    { "strVal": foodItem.name || "Comida" }, // Meal name
+                    { "intVal": 3 } // MealType: 1=breakfast, 2=lunch, 3=dinner, 4=snack
                 ]
             }]
         };
 
-        const response = await fetch(`https://www.googleapis.com/fitness/v1/users/me/dataSources/${dataSourceId}/datasets/${startTime}-${endTime}`, {
+        const url = `https://www.googleapis.com/fitness/v1/users/me/dataSources/${encodeURIComponent(dataSourceId)}/datasets/${(startTimeMs * 1000000).toString()}-${(endTimeMs * 1000000).toString()}`;
+        
+        const response = await fetch(url, {
             method: 'PATCH',
             headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
@@ -277,6 +304,7 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
         if (!response.ok) {
             const errorData = await response.json();
             console.error("❌ Error writing nutrition:", errorData);
+            console.error("Request body:", JSON.stringify(body, null, 2));
             return false;
         }
         console.log("✅ Nutrición guardada en Google Fit:", foodItem.name);

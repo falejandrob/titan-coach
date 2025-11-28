@@ -99,6 +99,22 @@ Si despliegas en producción (Vercel), asegúrate de:
 - ✅ Refresh de token 1 minuto antes de expirar
 - ✅ Mejor propagación de errores en funciones write*
 - ✅ Logs informativos en consola para debugging
+- ✅ **BUG CRÍTICO**: Corregido formato de datos de nutrición (keys incorrectas causaban error 400)
+  - Cambio: `calories` → `nutrients.calories`
+  - Cambio: `protein` → `nutrients.protein`
+  - Cambio: `fat.total` → `nutrients.fat.total`
+  - Cambio: `carbs.total` → `nutrients.carbs.total`
+  - Agregado: Nombre de comida como `strVal` en el punto de datos
+- ✅ **BUG**: Script de Google Identity se inicializa asíncronamente
+  - Solución: Retry automático cada 500ms hasta 10 segundos
+- ✅ **BUG**: Error de cámara "NotFoundError: Requested device not found"
+  - Solución: Fallback a cámara frontal si trasera no está disponible
 
 **PENDIENTE**:
 - ⚠️ Configurar el Client ID real de Google Cloud Console
+
+**ERRORES RESUELTOS DEL LOG**:
+1. ~~`⚠️ Google Identity Services script no cargado aún`~~ → Ahora espera y reinicia automáticamente
+2. ~~`Error accessing camera: NotFoundError`~~ → Ahora usa fallback a cámara frontal
+3. ~~`Failed to load resource: 400`~~ → Formato de nutrición corregido con prefijo `nutrients.`
+4. ~~`❌ Error writing nutrition`~~ → Keys corregidas según API de Google Fit
