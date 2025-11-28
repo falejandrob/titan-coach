@@ -14,9 +14,14 @@ export function useNutrition(selectedDate = new Date()) {
     const [saveError, setSaveError] = useState(null);
 
     // Load data on mount or when selectedDate changes
+    // We use the date string as dependency to avoid object reference issues
+    const dateKey = selectedDate.toISOString().split('T')[0];
+
     useEffect(() => {
         async function fetchData() {
             if (!currentUser) return;
+
+            console.log("Fetching nutrition data for:", dateKey); // Debug log
             setLoading(true);
 
             try {
@@ -109,7 +114,7 @@ export function useNutrition(selectedDate = new Date()) {
         }
 
         fetchData();
-    }, [currentUser, selectedDate]); // Re-run when selectedDate changes
+    }, [currentUser, dateKey]); // Re-run when dateKey changes (stable string)
 
     const [googleFitStatus, setGoogleFitStatus] = useState(null); // 'success', 'error', or null
 

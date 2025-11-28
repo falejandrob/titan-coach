@@ -241,10 +241,10 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
                 "value": [
                     {
                         "mapVal": [
-                            { "key": "calories", "value": { "fpVal": Number(foodItem.cal) } },
-                            { "key": "protein", "value": { "fpVal": Number(foodItem.p) } },
-                            { "key": "fat.total", "value": { "fpVal": Number(foodItem.f) } },
-                            { "key": "carbs.total", "value": { "fpVal": Number(foodItem.c) } }
+                            { "key": "calories", "value": { "fpVal": Number(foodItem.cal) || 0 } },
+                            { "key": "protein", "value": { "fpVal": Number(foodItem.p) || 0 } },
+                            { "key": "fat.total", "value": { "fpVal": Number(foodItem.f) || 0 } },
+                            { "key": "carbs.total", "value": { "fpVal": Number(foodItem.c) || 0 } }
                         ]
                     },
                     { "intVal": 3 } // MealType: 3 = Lunch/Dinner/etc. (Generic)
