@@ -33,7 +33,8 @@ export function initGoogleFitClient() {
             },
         });
     } else {
-        console.error("Google Identity Services script not loaded.");
+        // Script might not be loaded yet (async defer). This is fine, getValidToken will retry.
+        // console.log("Google Identity Services script not yet loaded.");
     }
 }
 
