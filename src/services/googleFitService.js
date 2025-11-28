@@ -133,8 +133,8 @@ async function getOrCreateDataSource(body) {
  */
 async function createHydrationDataSource() {
     const body = {
-        "dataStreamName": "TitanCoachHydration",
-        "type": "raw", // Changed to RAW
+        "dataStreamName": "TitanCoachHydration_v2", // Versioned to avoid conflict with old derived sources
+        "type": "raw",
         "application": { "name": "TitanCoach" },
         "dataType": { "name": "com.google.hydration" },
         "device": { "manufacturer": "TitanCoach", "model": "Web", "type": "phone", "uid": "titan-coach-web-client", "version": "1.0" }
@@ -147,8 +147,8 @@ async function createHydrationDataSource() {
  */
 async function createNutritionDataSource() {
     const body = {
-        "dataStreamName": "TitanCoachNutrition",
-        "type": "raw", // Changed to RAW
+        "dataStreamName": "TitanCoachNutrition_v2", // Versioned
+        "type": "raw",
         "application": { "name": "TitanCoach" },
         "dataType": { "name": "com.google.nutrition" },
         "device": { "manufacturer": "TitanCoach", "model": "Web", "type": "phone", "uid": "titan-coach-web-client", "version": "1.0" }
@@ -161,8 +161,8 @@ async function createNutritionDataSource() {
  */
 async function createActivityDataSource() {
     const body = {
-        "dataStreamName": "TitanCoachActivity",
-        "type": "raw", // Changed to RAW
+        "dataStreamName": "TitanCoachActivity_v2", // Versioned
+        "type": "raw",
         "application": { "name": "TitanCoach" },
         "dataType": { "name": "com.google.activity.segment" },
         "device": { "manufacturer": "TitanCoach", "model": "Web", "type": "phone", "uid": "titan-coach-web-client", "version": "1.0" }
@@ -206,9 +206,12 @@ export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) 
 
         if (!response.ok) {
             console.error("Error writing hydration:", await response.json());
+            return false;
         }
+        return true;
     } catch (e) {
         console.error("Exception writing hydration:", e);
+        return false;
     }
 }
 
@@ -257,10 +260,13 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
 
         if (!response.ok) {
             console.error("Error writing nutrition:", await response.json());
+            return false;
         }
+        return true;
 
     } catch (e) {
         console.error("Error writing nutrition:", e);
+        return false;
     }
 }
 
@@ -303,10 +309,12 @@ export async function writeWorkoutToGoogleFit(activityName, durationSeconds, tim
 
         if (!response.ok) {
             console.error("Error writing workout:", await response.json());
+            return false;
         }
-
+        return true;
     } catch (e) {
         console.error("Error writing workout:", e);
+        return false;
     }
 }
 

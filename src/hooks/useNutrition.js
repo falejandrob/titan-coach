@@ -111,6 +111,8 @@ export function useNutrition(selectedDate = new Date()) {
         fetchData();
     }, [currentUser, selectedDate]); // Re-run when selectedDate changes
 
+    const [googleFitStatus, setGoogleFitStatus] = useState(null); // 'success', 'error', or null
+
     // Save helper
     const saveData = async (newFoods, newHydration) => {
         if (!currentUser) return;
@@ -137,7 +139,12 @@ export function useNutrition(selectedDate = new Date()) {
         await saveData(updatedFoods, hydrationGlasses);
 
         // Sync to Google Fit
-        await writeNutritionToGoogleFit(food);
+        setGoogleFitStatus(null);
+        const success = await writeNutritionToGoogleFit(food);
+        setGoogleFitStatus(success ? 'success' : 'error');
+
+        // Clear status after 3 seconds
+        setTimeout(() => setGoogleFitStatus(null), 3000);
     };
 
     const removeFood = (foodId) => {
@@ -155,7 +162,12 @@ export function useNutrition(selectedDate = new Date()) {
         if (diff > 0) {
             // Assuming 1 glass = 250ml = 0.25 liters
             const litersToAdd = diff * 0.25;
-            await writeHydrationToGoogleFit(litersToAdd);
+            setGoogleFitStatus(null);
+            const success = await writeHydrationToGoogleFit(litersToAdd);
+            setGoogleFitStatus(success ? 'success' : 'error');
+
+            // Clear status after 3 seconds
+            setTimeout(() => setGoogleFitStatus(null), 3000);
         }
     };
 
@@ -175,6 +187,7 @@ export function useNutrition(selectedDate = new Date()) {
         totals,
         loading,
         saveError,
+        googleFitStatus, // Exposed
         addFood,
         removeFood,
         updateHydration

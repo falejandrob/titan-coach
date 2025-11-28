@@ -25,7 +25,8 @@ export default function NutritionPage() {
     removeFood,
     updateHydration,
     saveError,
-    weeklyData
+    weeklyData,
+    googleFitStatus
   } = useNutrition(selectedDate); // Pass selectedDate to hook
 
   const [selectedImage, setSelectedImage] = useState(null);
@@ -271,6 +272,36 @@ export default function NutritionPage() {
         <div className="bg-red-900/50 border border-red-500 text-red-200 px-4 py-3 rounded-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
           <AlertTriangle size={20} />
           <p>{saveError}</p>
+        </div>
+      )}
+
+      {/* Google Fit Status Toast */}
+      {googleFitStatus && (
+        <div className={`fixed top-4 right-4 z-50 px-6 py-4 rounded-xl shadow-2xl border flex items-center gap-3 animate-in fade-in slide-in-from-right-10 duration-300 ${googleFitStatus === 'success'
+          ? 'bg-gray-900/90 border-emerald-500 text-emerald-400'
+          : 'bg-gray-900/90 border-red-500 text-red-400'
+          }`}>
+          {googleFitStatus === 'success' ? (
+            <>
+              <div className="bg-emerald-500/20 p-2 rounded-full">
+                <Check size={24} />
+              </div>
+              <div>
+                <h4 className="font-bold text-white">Sincronizado</h4>
+                <p className="text-xs text-gray-400">Datos enviados a Google Fit</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="bg-red-500/20 p-2 rounded-full">
+                <AlertTriangle size={24} />
+              </div>
+              <div>
+                <h4 className="font-bold text-white">Error de Sincronización</h4>
+                <p className="text-xs text-gray-400">Verifica permisos o conexión</p>
+              </div>
+            </>
+          )}
         </div>
       )}
 
