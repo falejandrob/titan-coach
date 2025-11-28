@@ -152,9 +152,6 @@ export default function DashboardPage() {
     // Sync to Google Fit if completed
     if (newCompletedStatus) {
       // Use timer duration if available, else default to 5 mins (300s)
-      const timerId = `timer_${exercise.id}`; // Assuming exercise has ID, or use index
-      // Actually exercise object might not have ID in some plans, let's check. 
-      // If not, we use default.
       const duration = 300;
       await writeWorkoutToGoogleFit(exercise.name || "Ejercicio Titan", duration);
     }

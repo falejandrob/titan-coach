@@ -2,6 +2,13 @@ import { generatePlan, calculateMacros } from './planGenerator.js';
 
 console.log('Running planGenerator tests...');
 
+const exitProcess = (code) => {
+  const nodeProcess = globalThis.process;
+  if (nodeProcess && typeof nodeProcess.exit === 'function') {
+    nodeProcess.exit(code);
+  }
+};
+
 let failures = 0;
 
 function assert(condition, message) {
@@ -68,8 +75,8 @@ try {
 
 if (failures === 0) {
   console.log('All tests passed.');
-  process.exit(0);
+  exitProcess(0);
 } else {
   console.error(`${failures} tests failed.`);
-  process.exit(1);
+  exitProcess(1);
 }

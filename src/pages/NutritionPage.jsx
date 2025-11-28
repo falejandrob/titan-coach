@@ -18,12 +18,10 @@ export default function NutritionPage() {
 
   const {
     consumedFoods,
-    hydrationGlasses,
     userMacros,
     totals,
     addFood,
     removeFood,
-    updateHydration,
     saveError,
     weeklyData,
     googleFitStatus
@@ -77,7 +75,7 @@ export default function NutritionPage() {
         });
       } catch (err) {
         // Fallback: try any available camera
-        console.warn("⚠️ Cámara trasera no disponible, usando cámara frontal");
+        console.warn("⚠️ Cámara trasera no disponible, usando cámara frontal", err);
         stream = await navigator.mediaDevices.getUserMedia({
           video: true
         });
@@ -313,6 +311,13 @@ export default function NutritionPage() {
               </div>
             </>
           )}
+        </div>
+      )}
+
+      {cameraError && (
+        <div className="bg-yellow-900/40 border border-yellow-600/60 text-yellow-100 px-4 py-2 rounded-xl flex items-center gap-2">
+          <AlertTriangle size={18} />
+          <p className="text-sm">{cameraError}</p>
         </div>
       )}
 

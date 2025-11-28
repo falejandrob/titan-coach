@@ -344,6 +344,7 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
             try {
                 errorData = JSON.parse(rawError);
             } catch (parseErr) {
+                console.warn("Failed to parse Google Fit error payload", parseErr);
                 errorData = { raw: rawError };
             }
 

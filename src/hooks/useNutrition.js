@@ -48,7 +48,7 @@ export function useNutrition(selectedDate = new Date()) {
 
                 // 3. Load Weekly Data based on selectedDate
                 // Calculate start (Monday) and end (Sunday) of the week
-                const current = new Date(selectedDate);
+                const current = new Date(dateKey);
                 const day = current.getDay();
                 const diff = current.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
 

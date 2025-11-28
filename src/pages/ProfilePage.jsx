@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNutrition } from '../hooks/useNutrition';
 import { useGoogleFit } from '../hooks/useGoogleFit';
@@ -29,7 +29,7 @@ export default function ProfilePage() {
   const [dailySteps, setDailySteps] = useState(0);
 
   // Steps persistence
-  const saveSteps = async (newSteps) => {
+  const saveSteps = useCallback(async (newSteps) => {
     if (!currentUser) return;
     try {
       const today = new Date().toISOString().split('T')[0];
@@ -43,7 +43,7 @@ export default function ProfilePage() {
     } catch (error) {
       console.error("Error saving steps:", error);
     }
-  };
+  }, [currentUser]);
 
   // Sync Google Fit Steps
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function ProfilePage() {
       setDailySteps(googleSteps);
       saveSteps(googleSteps);
     }
-  }, [googleSteps, dailySteps]);
+  }, [googleSteps, dailySteps, saveSteps]);
 
   // Fetch data
   useEffect(() => {
