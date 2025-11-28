@@ -86,10 +86,11 @@ export default function DashboardPage() {
     async function fetchWeightHistory() {
       if (currentUser) {
         try {
+          // Fixed query: orderBy date descending to get latest updates
           const q = query(
             collection(db, 'weight_history'),
             where('userId', '==', currentUser.uid),
-            orderBy('date', 'asc'),
+            orderBy('date', 'desc'),
             limit(10)
           );
           const querySnapshot = await getDocs(q);
@@ -99,7 +100,8 @@ export default function DashboardPage() {
           }));
 
           if (history.length > 0) {
-            setWeightHistory(history);
+            // Reverse so the chart goes from old -> new (left -> right)
+            setWeightHistory(history.reverse());
           } else if (userData?.profile?.weight) {
             setWeightHistory([
               { name: 'Actual', peso: userData.profile.weight }
@@ -115,6 +117,17 @@ export default function DashboardPage() {
 
   const handleToggleExercise = async (dayIndex, exerciseIndex) => {
     if (!userData) return;
+
+    // Strict Date Check: Prevent marking future days
+    // Logic:
+    // If currentWeekView > realWeek -> Block
+    // If currentWeekView == realWeek AND (dayIndex + 1) > realDay -> Block
+    const isFutureDay = (currentWeekView > realWeek) || (currentWeekView === realWeek && (dayIndex + 1) > realDay);
+
+    if (isFutureDay) {
+      alert("¡No puedes marcar ejercicios de días futuros! 🚫");
+      return;
+    }
 
     const newPlan = [...userData.plan];
     const currentWeek = currentWeekView - 1;
@@ -133,7 +146,9 @@ export default function DashboardPage() {
     }
   };
 
-  const toggleDayExpand = (dayIndex) => {
+  const toggleDayExpand = (e, dayIndex) => {
+    // Stop propagation to prevent parent clicks from triggering closing
+    e.stopPropagation();
     setExpandedDay(expandedDay === dayIndex ? null : dayIndex);
   };
 
@@ -153,15 +168,8 @@ export default function DashboardPage() {
     // Clear existing timer if any
     if (timerIntervals.current[timerId]) clearInterval(timerIntervals.current[timerId]);
 
-    // If timer was paused, use current time, else use duration
     setExerciseTimers(prev => {
       const currentTime = prev[timerId];
-      // If currentTime is undefined or 0, start from duration. If it has value (paused), continue.
-      // But wait, if we pass duration, maybe we want to force start? 
-      // The UI calls startTimer with 60. 
-      // Let's assume if it's 0 or undefined, we reset. If it's > 0, we resume?
-      // Actually the UI passes 60 always. 
-      // Let's check if it's running.
       return { ...prev, [timerId]: (currentTime && currentTime > 0) ? currentTime : duration };
     });
 
@@ -222,16 +230,38 @@ export default function DashboardPage() {
     return streak;
   };
 
+  // Calculate weekly completion (Strict: All exercises of non-rest days must be done)
+  const calculateWeeklyCompletion = (weekIndex) => {
+      if (!userData?.plan) return 0;
+      const weekData = userData.plan[weekIndex];
+      if (!weekData) return 0;
+
+      const totalExercises = weekData.days.reduce((acc, day) => acc + (day.isRest ? 0 : (day.exercises?.length || 0)), 0);
+      const completedExercises = weekData.days.reduce((acc, day) => acc + (day.isRest ? 0 : (day.exercises?.filter(ex => ex.completed).length || 0)), 0);
+
+      return totalExercises === 0 ? 0 : (completedExercises / totalExercises) * 100;
+  };
+
   const changeWeek = (direction) => {
     const maxWeek = userData?.plan?.length || 10;
+
     if (direction === 'prev' && currentWeekView > 1) {
       setCurrentWeekView(currentWeekView - 1);
     } else if (direction === 'next' && currentWeekView < maxWeek) {
-      // Prevent advancing if current week is not completed (unless it's a past week)
-      if (currentWeekView >= realWeek && weeklyCompletion < 100) {
-        alert("¡Completa todos los ejercicios de esta semana para desbloquear la siguiente! 🔒");
+      // Prevent advancing if current week is not FULLY completed
+      const completion = calculateWeeklyCompletion(currentWeekView - 1);
+
+      // Allow viewing past weeks or current week, but to move forward from current real week...
+      // The user wants: "Solo debería poder avanzar a la siguiente semana si todo el checklist está completado."
+      // Assuming they mean unlocking the NEXT week content.
+      // But usually user can view future weeks.
+      // Let's interpret strict as: You can't start/view Week 2 if Week 1 is not 100%.
+
+      if (Math.round(completion) < 100) {
+        alert("¡Debes completar el 100% de los ejercicios de esta semana para avanzar a la siguiente! 🔒");
         return;
       }
+
       setCurrentWeekView(currentWeekView + 1);
     }
   };
@@ -243,17 +273,14 @@ export default function DashboardPage() {
   const currentWeekData = plan[currentWeekView - 1];
   const streak = calculateStreak();
   const firstName = currentUser?.displayName?.split(' ')[0] || 'Titán';
+  const weeklyCompletion = calculateWeeklyCompletion(currentWeekView - 1);
 
   // Use real history or fallback to current weight
   const progressData = weightHistory.length > 0 ? weightHistory : [];
 
-  // Calculate weekly completion
-  const weeklyCompletion = currentWeekData?.days.reduce((acc, day) => {
-    if (day.isRest) return acc;
-    const completed = day.exercises?.filter(ex => ex.completed).length || 0;
-    const total = day.exercises?.length || 0;
-    return acc + (total > 0 ? (completed / total) * 100 : 0);
-  }, 0) / (currentWeekData?.days.filter(d => !d.isRest).length || 1) || 0;
+  // Find current day name for incentive
+  const todayIndex = realDay - 1;
+  const todayData = (realWeek === currentWeekView) ? currentWeekData.days[todayIndex] : null;
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
@@ -286,6 +313,20 @@ export default function DashboardPage() {
           </div>
         </div>
       </header>
+
+      {/* Incentive Banner: Today's Workout */}
+      {todayData && !todayData.isRest && (
+         <div className="bg-gradient-to-r from-emerald-900/60 to-teal-900/60 rounded-xl p-4 border border-emerald-500/50 shadow-lg flex items-center justify-between animate-pulse-slow">
+             <div>
+                 <h2 className="text-emerald-300 font-bold uppercase tracking-wider text-sm mb-1">Hoy Toca Entrenar</h2>
+                 <p className="text-2xl font-black text-white">{todayData.dayName || `Día ${realDay}`}</p>
+                 <p className="text-gray-300 text-sm">{todayData.exercises?.length} Ejercicios esperándote</p>
+             </div>
+             <div className="bg-emerald-500/20 p-3 rounded-full border border-emerald-500/30">
+                 <Dumbbell className="w-8 h-8 text-emerald-400" />
+             </div>
+         </div>
+      )}
 
       {/* Tip of the Day Popup */}
       {showTipPopup && (
@@ -376,7 +417,7 @@ export default function DashboardPage() {
                     }`}
                 >
                   <div
-                    onClick={() => setExpandedDay(expandedDay === dayIndex ? null : dayIndex)}
+                    onClick={(e) => toggleDayExpand(e, dayIndex)}
                     className="p-4 flex items-center justify-between cursor-pointer hover:bg-white/5 transition rounded-t-xl"
                   >
                     <div className="flex items-center gap-4">
@@ -500,11 +541,12 @@ export default function DashboardPage() {
           <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
             <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
               <Activity className="w-6 h-6 text-green-400" />
-              Actividad Extra
+              Actividad Extra (Google Fit)
             </h3>
             <div className="text-center">
               <p className="text-4xl font-bold text-white">{googleCalories}</p>
-              <p className="text-gray-400 text-sm">Calorías quemadas hoy (Google Fit)</p>
+              <p className="text-gray-400 text-sm">Calorías quemadas hoy</p>
+              <p className="text-xs text-gray-500 mt-2 italic">Caminatas, Correr, etc.</p>
             </div>
           </div>
 
@@ -564,7 +606,6 @@ export default function DashboardPage() {
               <p className="text-sm text-orange-200">kcal / día</p>
               <div className="mt-4 p-3 bg-gray-800/50 rounded-lg">
                 <p className="text-xs text-gray-400 mb-1">Meta diaria</p>
-                {/* Trend removed to avoid fake data */}
               </div>
             </div>
           </div >
@@ -606,7 +647,7 @@ function MacroCard({ title, value, color, icon, tooltip, bgColor, borderColor })
   );
 }
 
-function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPauseTimer, onResetTimer, formatTime }) {
+function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPauseTimer, onResetTimer, formatTime, disabled }) {
   const [showDetails, setShowDetails] = useState(false);
 
   const getDifficultyColor = (name) => {
@@ -619,12 +660,12 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
     <div className={`rounded-lg border transition-all ${exercise.completed
       ? 'bg-emerald-900/20 border-emerald-800'
       : 'bg-gray-700/50 hover:bg-gray-700 border-gray-700'
-      }`}>
+      } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}>
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
           <button
-            onClick={onToggle}
-            className="flex-shrink-0 mt-1"
+            onClick={disabled ? null : onToggle}
+            className={`flex-shrink-0 mt-1 ${disabled ? 'cursor-not-allowed' : ''}`}
           >
             {exercise.completed ? (
               <CheckCircle className="w-6 h-6 text-emerald-500" />
@@ -647,7 +688,7 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
                 </p>
               </div>
               <button
-                onClick={() => setShowDetails(!showDetails)}
+                onClick={(e) => { e.stopPropagation(); setShowDetails(!showDetails); }}
                 className="text-gray-400 hover:text-white transition"
               >
                 <Info size={18} />
@@ -655,7 +696,7 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
             </div>
 
             {/* Timer Controls */}
-            <div className="flex items-center gap-2 mt-3">
+            <div className="flex items-center gap-2 mt-3" onClick={e => e.stopPropagation()}>
               <div className="flex items-center gap-2 bg-gray-800 rounded-lg px-3 py-1.5">
                 <Clock size={14} className="text-blue-400" />
                 <span className="text-white font-mono font-bold text-sm">{formatTime(timer)}</span>
@@ -684,7 +725,7 @@ function ExerciseCard({ exercise, onToggle, timer, isRunning, onStartTimer, onPa
 
             {/* Exercise Details */}
             {showDetails && (
-              <div className="mt-3 p-3 bg-gray-800/50 rounded-lg border border-gray-700 text-sm space-y-2">
+              <div className="mt-3 p-3 bg-gray-800/50 rounded-lg border border-gray-700 text-sm space-y-2" onClick={e => e.stopPropagation()}>
                 <div>
                   <p className="text-gray-400 font-semibold mb-1">Descripción:</p>
                   <p className="text-gray-300">

@@ -127,14 +127,15 @@ export default function ProfilePage() {
       });
 
       // Save weight history
-      const today = new Date().toISOString().split('T')[0];
-      const weightRef = doc(db, 'weight_history', `${currentUser.uid}_${today}`);
+      // Use timestamp in doc ID to allow multiple updates per day ("Every change saves a new point")
+      const timestamp = new Date().toISOString();
+      const weightRef = doc(db, 'weight_history', `${currentUser.uid}_${Date.now()}`);
       await setDoc(weightRef, {
         userId: currentUser.uid,
-        date: today,
+        date: timestamp, // Use full ISO string for precise sorting
         weight: Number(formData.weight),
-        timestamp: new Date().toISOString()
-      }, { merge: true });
+        timestamp: timestamp
+      });
 
       setUserData({ ...userData, profile: newProfile, macros: newMacros });
       setIsEditing(false);
