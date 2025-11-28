@@ -22,9 +22,13 @@ export function AuthProvider({ children }) {
 
   async function loginWithGoogle() {
     const provider = new GoogleAuthProvider();
+    // Scopes for reading activity (steps, calories)
     provider.addScope('https://www.googleapis.com/auth/fitness.activity.read');
+    // Scope for reading body data (weight)
     provider.addScope('https://www.googleapis.com/auth/fitness.body.read');
+    // Scopes for Nutrition (Read & Write for water sync)
     provider.addScope('https://www.googleapis.com/auth/fitness.nutrition.read');
+    provider.addScope('https://www.googleapis.com/auth/fitness.nutrition.write');
 
     try {
       const result = await signInWithPopup(auth, provider);
@@ -50,6 +54,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    localStorage.removeItem('google_access_token');
     return signOut(auth);
   }
 

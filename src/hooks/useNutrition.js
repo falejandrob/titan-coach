@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { db } from '../services/firebase';
-import { doc, getDoc, setDoc, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, query, where, getDocs, orderBy } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
+import { writeHydrationToGoogleFit } from '../services/googleFitService';
 
 export function useNutrition() {
     const { currentUser } = useAuth();
@@ -70,8 +71,6 @@ export function useNutrition() {
                     };
                 });
 
-                // Fill in missing days if needed (optional, but good for charts)
-                // For now, just setting what we found.
                 setWeeklyData(realWeekData);
 
             } catch (error) {
@@ -116,9 +115,17 @@ export function useNutrition() {
         saveData(updatedFoods, hydrationGlasses);
     };
 
-    const updateHydration = (glasses) => {
+    const updateHydration = async (glasses) => {
+        const diff = glasses - hydrationGlasses;
         setHydrationGlasses(glasses);
         saveData(consumedFoods, glasses);
+
+        // Sync to Google Fit if increasing
+        if (diff > 0) {
+            // Assuming 1 glass = 250ml = 0.25 liters
+            const litersToAdd = diff * 0.25;
+            await writeHydrationToGoogleFit(litersToAdd);
+        }
     };
 
     // Calculate totals

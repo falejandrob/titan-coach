@@ -1,12 +1,12 @@
 import React, { useState, useRef } from 'react';
 import {
   Camera, X, Trash2, Flame, Droplets,
-  BookOpen, Heart, Utensils, Clock, Plus, Check, AlertTriangle
+  BookOpen, Heart, Utensils, Clock, Plus, Check, AlertTriangle, ArrowRight, TrendingDown
 } from 'lucide-react';
 import { useNutrition } from '../hooks/useNutrition';
 import {
   PieChart, Pie, Cell, ResponsiveContainer,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine
 } from 'recharts';
 
 // Helper function to generate unique IDs outside of component
@@ -37,6 +37,10 @@ export default function NutritionPage() {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const [videoStream, setVideoStream] = useState(null);
+
+  // Deficit Calculation
+  const deficit = userMacros.calories - totals.cal;
+  const isDeficitMet = totals.cal <= userMacros.calories;
 
   // --- Camera Logic ---
   async function startCamera() {
@@ -268,6 +272,26 @@ export default function NutritionPage() {
 
       {viewMode === 'daily' ? (
         <>
+          {/* Deficit Banner */}
+          <div className={`rounded-xl p-4 border ${isDeficitMet ? 'bg-emerald-900/30 border-emerald-500/50' : 'bg-red-900/30 border-red-500/50'} flex items-center justify-between`}>
+             <div>
+                <h3 className={`font-bold ${isDeficitMet ? 'text-emerald-400' : 'text-red-400'} flex items-center gap-2`}>
+                    {isDeficitMet ? <Check size={20} /> : <AlertTriangle size={20} />}
+                    {isDeficitMet ? 'Objetivo de Déficit Cumplido' : 'Excedido del Objetivo'}
+                </h3>
+                <p className="text-gray-300 text-sm mt-1">
+                    Meta: <span className="font-bold text-white">{userMacros.calories}</span> |
+                    Consumido: <span className={`font-bold ${isDeficitMet ? 'text-emerald-300' : 'text-red-300'}`}>{Math.round(totals.cal)}</span>
+                </p>
+             </div>
+             <div className="text-right">
+                <p className="text-xs text-gray-400 uppercase font-bold">Restante</p>
+                <p className={`text-2xl font-black ${deficit >= 0 ? 'text-white' : 'text-red-400'}`}>
+                    {deficit >= 0 ? Math.round(deficit) : Math.round(deficit)} <span className="text-xs font-normal text-gray-400">kcal</span>
+                </p>
+             </div>
+          </div>
+
           {/* Main Action Area: Camera/Upload */}
           <div className="relative">
             <input
@@ -495,41 +519,63 @@ export default function NutritionPage() {
         </>
       ) : (
         // History View
-        <div className="bg-gray-800/50 rounded-3xl p-6 border border-gray-700/50">
-          <h3 className="text-xl font-bold text-white mb-6">Historial de Calorías (Últimos 7 días)</h3>
-          <div className="h-80 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={weeklyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                <XAxis dataKey="day" stroke="#9CA3AF" />
-                <YAxis stroke="#9CA3AF" />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#1F2937', border: 'none', borderRadius: '8px', color: '#fff' }}
-                  cursor={{ fill: '#374151', opacity: 0.4 }}
-                />
-                <Legend />
-                <Bar dataKey="calorias" name="Calorías" fill="#10b981" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-8">
-            <h3 className="text-xl font-bold text-white mb-6">Historial de Proteína</h3>
+        <div className="space-y-8">
+            <div className="bg-gray-800/50 rounded-3xl p-6 border border-gray-700/50">
+            <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
+                <Flame className="text-orange-500" />
+                Historial de Calorías
+            </h3>
             <div className="h-80 w-full">
-              <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                  <XAxis dataKey="day" stroke="#9CA3AF" />
-                  <YAxis stroke="#9CA3AF" />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#1F2937', border: 'none', borderRadius: '8px', color: '#fff' }}
-                    cursor={{ fill: '#374151', opacity: 0.4 }}
-                  />
-                  <Legend />
-                  <Bar dataKey="proteina" name="Proteína (g)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+                    <XAxis dataKey="day" stroke="#9CA3AF" />
+                    <YAxis stroke="#9CA3AF" />
+                    <Tooltip
+                        content={({ active, payload }) => {
+                            if (active && payload && payload.length) {
+                            return (
+                                <div className="bg-gray-800 p-3 rounded-lg border border-gray-700 shadow-xl">
+                                    <p className="text-white font-bold mb-1">{payload[0].payload.day}</p>
+                                    <p className="text-orange-400">🔥 {payload[0].value} kcal</p>
+                                    <p className="text-xs text-gray-400 mt-1">Meta: {userMacros.calories}</p>
+                                </div>
+                            );
+                            }
+                            return null;
+                        }}
+                    />
+                    <ReferenceLine y={userMacros.calories} stroke="red" strokeDasharray="3 3" label={{ value: "Meta", fill: "red", fontSize: 10 }} />
+                    <Bar dataKey="calorias" name="Calorías" radius={[4, 4, 0, 0]}>
+                        {weeklyData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.calorias > userMacros.calories ? '#EF4444' : '#10B981'} />
+                        ))}
+                    </Bar>
                 </BarChart>
-              </ResponsiveContainer>
+                </ResponsiveContainer>
             </div>
-          </div>
+            </div>
+
+            <div className="bg-gray-800/50 rounded-3xl p-6 border border-gray-700/50">
+            <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
+                <Dumbbell className="text-blue-500" />
+                Historial de Proteína
+            </h3>
+            <div className="h-80 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={weeklyData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+                    <XAxis dataKey="day" stroke="#9CA3AF" />
+                    <YAxis stroke="#9CA3AF" />
+                    <Tooltip
+                        contentStyle={{ backgroundColor: '#1F2937', border: 'none', borderRadius: '8px', color: '#fff' }}
+                        cursor={{ fill: '#374151', opacity: 0.4 }}
+                    />
+                    <Bar dataKey="proteina" name="Proteína (g)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+                </ResponsiveContainer>
+            </div>
+            </div>
         </div>
       )}
     </div>
