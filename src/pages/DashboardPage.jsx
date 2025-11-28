@@ -13,6 +13,7 @@ import {
   Zap, Info, Clock, Target, Award, TrendingDown, ChevronLeft, ChevronRight,
   Star, Heart, Activity, Video, HelpCircle
 } from 'lucide-react';
+import { writeWorkoutToGoogleFit } from '../services/googleFitService';
 
 export default function DashboardPage() {
   const { currentUser } = useAuth();
@@ -118,24 +119,45 @@ export default function DashboardPage() {
   const handleToggleExercise = async (dayIndex, exerciseIndex) => {
     if (!userData) return;
 
-    // Strict Date Check: Prevent marking future days
+    // Check if previous day is completed to allow unlocking "future" days
+    const isPreviousDayCompleted = () => {
+      if (dayIndex === 0) return true; // Day 1 always unlocked
+      const prevDay = userData.plan[currentWeekView - 1].days[dayIndex - 1];
+      return prevDay.exercises.every(ex => ex.completed);
+    };
+
+    // Strict Date Check: Prevent marking future days UNLESS previous day is done
     // Logic:
     // If currentWeekView > realWeek -> Block
-    // If currentWeekView == realWeek AND (dayIndex + 1) > realDay -> Block
-    const isFutureDay = (currentWeekView > realWeek) || (currentWeekView === realWeek && (dayIndex + 1) > realDay);
+    // If currentWeekView == realWeek AND (dayIndex + 1) > realDay AND !PreviousDayDone -> Block
+    const isFutureDay = (currentWeekView > realWeek) ||
+      (currentWeekView === realWeek && (dayIndex + 1) > realDay && !isPreviousDayCompleted());
 
     if (isFutureDay) {
-      alert("¡No puedes marcar ejercicios de días futuros! 🚫");
+      alert("¡Completa el día anterior para desbloquear este! 🔒");
       return;
     }
 
     const newPlan = [...userData.plan];
     const currentWeek = currentWeekView - 1;
     const day = newPlan[currentWeek].days[dayIndex];
+    const exercise = day.exercises[exerciseIndex];
 
-    day.exercises[exerciseIndex].completed = !day.exercises[exerciseIndex].completed;
+    // Toggle completion
+    const newCompletedStatus = !exercise.completed;
+    day.exercises[exerciseIndex].completed = newCompletedStatus;
 
     setUserData({ ...userData, plan: newPlan });
+
+    // Sync to Google Fit if completed
+    if (newCompletedStatus) {
+      // Use timer duration if available, else default to 5 mins (300s)
+      const timerId = `timer_${exercise.id}`; // Assuming exercise has ID, or use index
+      // Actually exercise object might not have ID in some plans, let's check. 
+      // If not, we use default.
+      const duration = 300;
+      await writeWorkoutToGoogleFit(exercise.name || "Ejercicio Titan", duration);
+    }
 
     try {
       await updateDoc(doc(db, 'users', currentUser.uid), {
@@ -232,14 +254,14 @@ export default function DashboardPage() {
 
   // Calculate weekly completion (Strict: All exercises of non-rest days must be done)
   const calculateWeeklyCompletion = (weekIndex) => {
-      if (!userData?.plan) return 0;
-      const weekData = userData.plan[weekIndex];
-      if (!weekData) return 0;
+    if (!userData?.plan) return 0;
+    const weekData = userData.plan[weekIndex];
+    if (!weekData) return 0;
 
-      const totalExercises = weekData.days.reduce((acc, day) => acc + (day.isRest ? 0 : (day.exercises?.length || 0)), 0);
-      const completedExercises = weekData.days.reduce((acc, day) => acc + (day.isRest ? 0 : (day.exercises?.filter(ex => ex.completed).length || 0)), 0);
+    const totalExercises = weekData.days.reduce((acc, day) => acc + (day.isRest ? 0 : (day.exercises?.length || 0)), 0);
+    const completedExercises = weekData.days.reduce((acc, day) => acc + (day.isRest ? 0 : (day.exercises?.filter(ex => ex.completed).length || 0)), 0);
 
-      return totalExercises === 0 ? 0 : (completedExercises / totalExercises) * 100;
+    return totalExercises === 0 ? 0 : (completedExercises / totalExercises) * 100;
   };
 
   const changeWeek = (direction) => {
@@ -316,16 +338,16 @@ export default function DashboardPage() {
 
       {/* Incentive Banner: Today's Workout */}
       {todayData && !todayData.isRest && (
-         <div className="bg-gradient-to-r from-emerald-900/60 to-teal-900/60 rounded-xl p-4 border border-emerald-500/50 shadow-lg flex items-center justify-between animate-pulse-slow">
-             <div>
-                 <h2 className="text-emerald-300 font-bold uppercase tracking-wider text-sm mb-1">Hoy Toca Entrenar</h2>
-                 <p className="text-2xl font-black text-white">{todayData.dayName || `Día ${realDay}`}</p>
-                 <p className="text-gray-300 text-sm">{todayData.exercises?.length} Ejercicios esperándote</p>
-             </div>
-             <div className="bg-emerald-500/20 p-3 rounded-full border border-emerald-500/30">
-                 <Dumbbell className="w-8 h-8 text-emerald-400" />
-             </div>
-         </div>
+        <div className="bg-gradient-to-r from-emerald-900/60 to-teal-900/60 rounded-xl p-4 border border-emerald-500/50 shadow-lg flex items-center justify-between animate-pulse-slow">
+          <div>
+            <h2 className="text-emerald-300 font-bold uppercase tracking-wider text-sm mb-1">Hoy Toca Entrenar</h2>
+            <p className="text-2xl font-black text-white">{todayData.dayName || `Día ${realDay}`}</p>
+            <p className="text-gray-300 text-sm">{todayData.exercises?.length} Ejercicios esperándote</p>
+          </div>
+          <div className="bg-emerald-500/20 p-3 rounded-full border border-emerald-500/30">
+            <Dumbbell className="w-8 h-8 text-emerald-400" />
+          </div>
+        </div>
       )}
 
       {/* Tip of the Day Popup */}

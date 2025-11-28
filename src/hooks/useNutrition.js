@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { db } from '../services/firebase';
 import { doc, getDoc, setDoc, collection, query, where, getDocs, orderBy } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
-import { writeHydrationToGoogleFit } from '../services/googleFitService';
+import { writeHydrationToGoogleFit, writeNutritionToGoogleFit } from '../services/googleFitService';
 
 export function useNutrition(selectedDate = new Date()) {
     const { currentUser } = useAuth();
@@ -21,14 +21,6 @@ export function useNutrition(selectedDate = new Date()) {
 
             try {
                 // 1. Load Daily Log (Always for TODAY to show current status in Daily View)
-                // If we want to view history of a specific day, we might need another state, 
-                // but for now "Daily View" usually implies "Today". 
-                // However, if the user changes the week, maybe they want to see the daily log of the selected date?
-                // The requirement is "Historial... selector de semanas". 
-                // Let's keep "Daily View" as TODAY for now to avoid confusion, or strictly follow selectedDate.
-                // Given the UI has "Daily" and "History" tabs, "Daily" usually means "Today's Log".
-                // But the "History" tab uses weeklyData.
-
                 const today = new Date().toISOString().split('T')[0];
                 const docRef = doc(db, 'nutrition', `${currentUser.uid}_${today}`);
                 const docSnap = await getDoc(docRef);
@@ -136,10 +128,13 @@ export function useNutrition(selectedDate = new Date()) {
         }
     };
 
-    const addFood = (food) => {
+    const addFood = async (food) => {
         const updatedFoods = [...consumedFoods, food];
         setConsumedFoods(updatedFoods);
-        saveData(updatedFoods, hydrationGlasses);
+        await saveData(updatedFoods, hydrationGlasses);
+
+        // Sync to Google Fit
+        await writeNutritionToGoogleFit(food);
     };
 
     const removeFood = (foodId) => {
