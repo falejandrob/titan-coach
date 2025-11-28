@@ -107,7 +107,7 @@ function AppLayout({ children }) {
 }
 
 function LoginPage() {
-  const { loginWithGoogle, currentUser, loading } = useAuth();
+  const { loginWithGoogle, currentUser, loading, hasPlan } = useAuth();
   const [error, setError] = React.useState('');
   const [loggingIn, setLoggingIn] = React.useState(false);
 
@@ -119,7 +119,9 @@ function LoginPage() {
     );
   }
 
-  if (currentUser) return <Navigate to="/dashboard" />;
+  if (currentUser) {
+    return <Navigate to={hasPlan ? "/dashboard" : "/onboarding"} />;
+  }
 
   const handleLogin = async () => {
     if (loggingIn) return;

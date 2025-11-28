@@ -17,9 +17,14 @@ const SCOPES = [
  * Should be called once when the app loads (e.g., in main.jsx or App.jsx).
  */
 export function initGoogleFitClient() {
+    if (!import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+        console.error("❌ VITE_GOOGLE_CLIENT_ID no está configurado en .env");
+        return;
+    }
+
     if (window.google && window.google.accounts) {
         tokenClient = window.google.accounts.oauth2.initTokenClient({
-            client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID, // Ensure this is in .env
+            client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
             scope: SCOPES,
             callback: (tokenResponse) => {
                 if (tokenResponse && tokenResponse.access_token) {
@@ -28,13 +33,16 @@ export function initGoogleFitClient() {
                     const expiryTime = Date.now() + (expiresIn * 1000);
                     localStorage.setItem('google_access_token', accessToken);
                     localStorage.setItem('google_token_expiry', expiryTime);
-                    console.log("Google Fit Token Acquired");
+                    console.log("✅ Google Fit Token Acquired");
+                } else if (tokenResponse.error) {
+                    console.error("❌ Error obteniendo token:", tokenResponse.error);
                 }
             },
         });
+        console.log("✅ Google Fit Client inicializado correctamente");
     } else {
         // Script might not be loaded yet (async defer). This is fine, getValidToken will retry.
-        // console.log("Google Identity Services script not yet loaded.");
+        console.warn("⚠️ Google Identity Services script no cargado aún. Se reintentará al solicitar token.");
     }
 }
 
@@ -47,7 +55,7 @@ export async function getValidToken() {
     const expiry = localStorage.getItem('google_token_expiry');
 
     // 2. If valid, return it
-    if (token && expiry && Date.now() < Number(expiry)) {
+    if (token && expiry && Date.now() < Number(expiry) - 60000) { // Refresh 1 min before expiry
         return token;
     }
 
@@ -57,7 +65,7 @@ export async function getValidToken() {
             // Try to init if missing (e.g. page reload)
             initGoogleFitClient();
             if (!tokenClient) {
-                reject("Google Fit Client not initialized. Call initGoogleFitClient() first.");
+                reject(new Error("❌ Google Fit Client no inicializado. Verifica VITE_GOOGLE_CLIENT_ID en .env"));
                 return;
             }
         }
@@ -66,7 +74,8 @@ export async function getValidToken() {
         // We override the callback for this specific request to resolve the promise
         tokenClient.callback = (tokenResponse) => {
             if (tokenResponse.error) {
-                reject(tokenResponse);
+                console.error("❌ Error solicitando token:", tokenResponse.error);
+                reject(new Error(tokenResponse.error));
             } else {
                 accessToken = tokenResponse.access_token;
                 const expiresIn = tokenResponse.expires_in;
@@ -78,7 +87,12 @@ export async function getValidToken() {
         };
 
         // Request token. prompt: '' attempts silent refresh if possible.
-        tokenClient.requestAccessToken({ prompt: '' });
+        try {
+            tokenClient.requestAccessToken({ prompt: '' });
+        } catch (error) {
+            console.error("❌ Error al solicitar token:", error);
+            reject(error);
+        }
     });
 }
 
@@ -178,8 +192,8 @@ export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) 
         const token = await getValidToken();
         const dataSourceId = await createHydrationDataSource();
         if (!dataSourceId) {
-            console.error("Failed to get Hydration Data Source ID");
-            return;
+            console.error("❌ Failed to get Hydration Data Source ID");
+            return false;
         }
 
         // Construct the dataset ID: startTime-endTime (nanoseconds)
@@ -205,12 +219,14 @@ export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) 
         });
 
         if (!response.ok) {
-            console.error("Error writing hydration:", await response.json());
+            const errorData = await response.json();
+            console.error("❌ Error writing hydration:", errorData);
             return false;
         }
+        console.log("✅ Hidratación guardada en Google Fit");
         return true;
     } catch (e) {
-        console.error("Exception writing hydration:", e);
+        console.error("❌ Exception writing hydration:", e);
         return false;
     }
 }
@@ -226,8 +242,8 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
 
         const dataSourceId = await createNutritionDataSource();
         if (!dataSourceId) {
-            console.error("Failed to get Nutrition Data Source ID");
-            return;
+            console.error("❌ Failed to get Nutrition Data Source ID");
+            return false;
         }
 
         const body = {
@@ -259,13 +275,15 @@ export async function writeNutritionToGoogleFit(foodItem, timestamp = Date.now()
         });
 
         if (!response.ok) {
-            console.error("Error writing nutrition:", await response.json());
+            const errorData = await response.json();
+            console.error("❌ Error writing nutrition:", errorData);
             return false;
         }
+        console.log("✅ Nutrición guardada en Google Fit:", foodItem.name);
         return true;
 
     } catch (e) {
-        console.error("Error writing nutrition:", e);
+        console.error("❌ Error writing nutrition:", e);
         return false;
     }
 }
@@ -285,8 +303,8 @@ export async function writeWorkoutToGoogleFit(activityName, durationSeconds, tim
 
         const dataSourceId = await createActivityDataSource();
         if (!dataSourceId) {
-            console.error("Failed to get Activity Data Source ID");
-            return;
+            console.error("❌ Failed to get Activity Data Source ID");
+            return false;
         }
 
         const body = {
@@ -308,12 +326,14 @@ export async function writeWorkoutToGoogleFit(activityName, durationSeconds, tim
         });
 
         if (!response.ok) {
-            console.error("Error writing workout:", await response.json());
+            const errorData = await response.json();
+            console.error("❌ Error writing workout:", errorData);
             return false;
         }
+        console.log("✅ Workout guardado en Google Fit:", activityName);
         return true;
     } catch (e) {
-        console.error("Error writing workout:", e);
+        console.error("❌ Error writing workout:", e);
         return false;
     }
 }

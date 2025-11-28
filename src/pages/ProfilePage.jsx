@@ -127,9 +127,10 @@ export default function ProfilePage() {
       });
 
       // Save weight history
-      // Use timestamp in doc ID to allow multiple updates per day ("Every change saves a new point")
+      // Use timestamp with random suffix to prevent collisions
       const timestamp = new Date().toISOString();
-      const weightRef = doc(db, 'weight_history', `${currentUser.uid}_${Date.now()}`);
+      const randomSuffix = Math.random().toString(36).substr(2, 9);
+      const weightRef = doc(db, 'weight_history', `${currentUser.uid}_${Date.now()}_${randomSuffix}`);
       await setDoc(weightRef, {
         userId: currentUser.uid,
         date: timestamp, // Use full ISO string for precise sorting

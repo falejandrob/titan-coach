@@ -104,9 +104,15 @@ export function useNutrition(selectedDate = new Date()) {
                 setWeeklyData(weekDays);
 
             } catch (error) {
-                console.error("Error loading nutrition data:", error);
+                console.error("❌ Error loading nutrition data:", error);
                 if (error.code === 'permission-denied') {
-                    console.error("PERMISSION DENIED: Check Firestore Rules. Also, check if a composite index is required for this query (userId + date).");
+                    console.error("❌ PERMISSION DENIED: Check Firestore Rules. Also, check if a composite index is required for this query (userId + date).");
+                    setSaveError("Error de permisos. Verifica la configuración de Firestore.");
+                } else if (error.code === 'failed-precondition') {
+                    console.error("❌ FAILED PRECONDITION: Composite index required. Check Firebase Console for index creation link.");
+                    setSaveError("Índice de base de datos faltante. Revisa la consola de Firebase.");
+                } else {
+                    setSaveError("Error cargando datos nutricionales. Verifica tu conexión.");
                 }
             } finally {
                 setLoading(false);
