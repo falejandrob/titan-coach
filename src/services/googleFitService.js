@@ -487,3 +487,76 @@ export async function fetchGoogleFitData(startTime, endTime) {
         return { steps: 0, calories: 0 };
     }
 }
+
+/**
+ * Fetches nutrition data from Google Fit for a given time range.
+ * Returns total calories and macros consumed.
+ */
+export async function fetchNutritionData(startTime, endTime) {
+    try {
+        const token = await getValidToken();
+
+        const response = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                aggregateBy: [
+                    { dataTypeName: "com.google.nutrition" }
+                ],
+                bucketByTime: { durationMillis: endTime - startTime },
+                startTimeMillis: startTime,
+                endTimeMillis: endTime
+            })
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error("❌ Error fetching nutrition:", response.status, errorText);
+            throw new Error(`Google Fit API Error: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        console.log("📥 Raw nutrition data from Google Fit:", JSON.stringify(data, null, 2));
+        
+        let totalCalories = 0;
+        let totalProtein = 0;
+        let totalFat = 0;
+        let totalCarbs = 0;
+
+        if (data.bucket && data.bucket.length > 0) {
+            for (const bucket of data.bucket) {
+                for (const dataset of bucket.dataset) {
+                    for (const point of dataset.point) {
+                        // Nutrition data has mapVal as first value
+                        const mapVal = point.value?.[0]?.mapVal;
+                        if (mapVal) {
+                            for (const entry of mapVal) {
+                                const key = entry.key;
+                                const val = entry.value?.fpVal || 0;
+                                
+                                if (key === 'calories') totalCalories += val;
+                                if (key === 'protein') totalProtein += val;
+                                if (key === 'fat.total') totalFat += val;
+                                if (key === 'carbs.total') totalCarbs += val;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return {
+            calories: Math.round(totalCalories),
+            protein: Math.round(totalProtein),
+            fat: Math.round(totalFat),
+            carbs: Math.round(totalCarbs)
+        };
+
+    } catch (error) {
+        console.error("Error fetching nutrition data:", error);
+        return { calories: 0, protein: 0, fat: 0, carbs: 0 };
+    }
+}
