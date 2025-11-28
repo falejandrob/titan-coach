@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import {
   Camera, X, Trash2, Flame, Droplets,
-  BookOpen, Heart, Utensils, Clock, Plus, Check, AlertTriangle, ArrowRight, TrendingDown, Dumbbell
+  BookOpen, Heart, Utensils, Clock, Plus, Check, AlertTriangle, ArrowRight, TrendingDown, Dumbbell, Calendar
 } from 'lucide-react';
 import { useNutrition } from '../hooks/useNutrition';
 import {
@@ -13,6 +13,9 @@ import {
 const generateFoodId = () => `food_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
 export default function NutritionPage() {
+  const [viewMode, setViewMode] = useState('daily');
+  const [selectedDate, setSelectedDate] = useState(new Date()); // State for week selection
+
   const {
     consumedFoods,
     hydrationGlasses,
@@ -23,9 +26,8 @@ export default function NutritionPage() {
     updateHydration,
     saveError,
     weeklyData
-  } = useNutrition();
+  } = useNutrition(selectedDate); // Pass selectedDate to hook
 
-  const [viewMode, setViewMode] = useState('daily');
   const [selectedImage, setSelectedImage] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [formData, setFormData] = useState(null);
@@ -41,6 +43,26 @@ export default function NutritionPage() {
   // Deficit Calculation
   const deficit = userMacros.calories - totals.cal;
   const isDeficitMet = totals.cal <= userMacros.calories;
+
+  // Week Navigation Helpers
+  const changeWeek = (direction) => {
+    const newDate = new Date(selectedDate);
+    newDate.setDate(newDate.getDate() + (direction === 'next' ? 7 : -7));
+    setSelectedDate(newDate);
+  };
+
+  const getWeekRange = () => {
+    const current = new Date(selectedDate);
+    const day = current.getDay();
+    const diff = current.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
+
+    const start = new Date(current.setDate(diff));
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+
+    const options = { day: 'numeric', month: 'short' };
+    return `${start.toLocaleDateString('es-ES', options)} - ${end.toLocaleDateString('es-ES', options)}`;
+  };
 
   // --- Camera Logic ---
   async function startCamera() {
@@ -520,6 +542,31 @@ export default function NutritionPage() {
       ) : (
         // History View
         <div className="space-y-8">
+          {/* Week Selector */}
+          <div className="flex items-center justify-between bg-gray-800/50 p-4 rounded-2xl border border-gray-700/50">
+            <button
+              onClick={() => changeWeek('prev')}
+              className="p-2 hover:bg-gray-700 rounded-lg transition text-gray-400 hover:text-white"
+            >
+              <ArrowRight className="rotate-180" size={24} />
+            </button>
+
+            <div className="text-center">
+              <p className="text-xs text-gray-400 uppercase font-bold mb-1">Semana Seleccionada</p>
+              <p className="text-white font-bold text-lg flex items-center gap-2">
+                <Calendar size={18} className="text-emerald-500" />
+                {getWeekRange()}
+              </p>
+            </div>
+
+            <button
+              onClick={() => changeWeek('next')}
+              className="p-2 hover:bg-gray-700 rounded-lg transition text-gray-400 hover:text-white"
+            >
+              <ArrowRight size={24} />
+            </button>
+          </div>
+
           <div className="bg-gray-800/50 rounded-3xl p-6 border border-gray-700/50">
             <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
               <Flame className="text-orange-500" />

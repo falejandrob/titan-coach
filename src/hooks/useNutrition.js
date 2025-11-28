@@ -4,7 +4,7 @@ import { doc, getDoc, setDoc, collection, query, where, getDocs, orderBy } from 
 import { useAuth } from '../context/AuthContext';
 import { writeHydrationToGoogleFit } from '../services/googleFitService';
 
-export function useNutrition() {
+export function useNutrition(selectedDate = new Date()) {
     const { currentUser } = useAuth();
     const [consumedFoods, setConsumedFoods] = useState([]);
     const [hydrationGlasses, setHydrationGlasses] = useState(0);
@@ -13,14 +13,22 @@ export function useNutrition() {
     const [loading, setLoading] = useState(true);
     const [saveError, setSaveError] = useState(null);
 
-    // Load data on mount
+    // Load data on mount or when selectedDate changes
     useEffect(() => {
         async function fetchData() {
             if (!currentUser) return;
             setLoading(true);
 
             try {
-                // 1. Load Daily Log
+                // 1. Load Daily Log (Always for TODAY to show current status in Daily View)
+                // If we want to view history of a specific day, we might need another state, 
+                // but for now "Daily View" usually implies "Today". 
+                // However, if the user changes the week, maybe they want to see the daily log of the selected date?
+                // The requirement is "Historial... selector de semanas". 
+                // Let's keep "Daily View" as TODAY for now to avoid confusion, or strictly follow selectedDate.
+                // Given the UI has "Daily" and "History" tabs, "Daily" usually means "Today's Log".
+                // But the "History" tab uses weeklyData.
+
                 const today = new Date().toISOString().split('T')[0];
                 const docRef = doc(db, 'nutrition', `${currentUser.uid}_${today}`);
                 const docSnap = await getDoc(docRef);
@@ -41,37 +49,62 @@ export function useNutrition() {
                     setUserMacros(userDocSnap.data().macros);
                 }
 
-                // 3. Load Real Weekly Data
-                const sevenDaysAgo = new Date();
-                sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-                const dateString = sevenDaysAgo.toISOString().split('T')[0];
+                // 3. Load Weekly Data based on selectedDate
+                // Calculate start (Monday) and end (Sunday) of the week
+                const current = new Date(selectedDate);
+                const day = current.getDay();
+                const diff = current.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
+
+                const startOfWeek = new Date(current.setDate(diff));
+                startOfWeek.setHours(0, 0, 0, 0);
+
+                const endOfWeek = new Date(startOfWeek);
+                endOfWeek.setDate(startOfWeek.getDate() + 6);
+                endOfWeek.setHours(23, 59, 59, 999);
+
+                const startStr = startOfWeek.toISOString().split('T')[0];
+                const endStr = endOfWeek.toISOString().split('T')[0];
 
                 const q = query(
                     collection(db, 'nutrition'),
                     where('userId', '==', currentUser.uid),
-                    where('date', '>=', dateString),
+                    where('date', '>=', startStr),
+                    where('date', '<=', endStr),
                     orderBy('date', 'asc')
                 );
 
                 const querySnapshot = await getDocs(q);
-                const realWeekData = querySnapshot.docs.map(doc => {
+
+                // Initialize empty week structure to ensure all days are shown
+                const weekDays = [];
+                const tempDate = new Date(startOfWeek);
+                for (let i = 0; i < 7; i++) {
+                    weekDays.push({
+                        date: tempDate.toISOString().split('T')[0],
+                        day: tempDate.toLocaleDateString('es-ES', { weekday: 'short' }),
+                        calorias: 0,
+                        proteina: 0
+                    });
+                    tempDate.setDate(tempDate.getDate() + 1);
+                }
+
+                // Fill with actual data
+                querySnapshot.docs.forEach(doc => {
                     const data = doc.data();
-                    const dayName = new Date(data.date).toLocaleDateString('es-ES', { weekday: 'short' });
+                    const dayIndex = weekDays.findIndex(d => d.date === data.date);
 
-                    // Calculate daily totals
-                    const dailyTotals = (data.foods || []).reduce((acc, food) => ({
-                        cal: acc.cal + (Number(food.cal) || 0),
-                        p: acc.p + (Number(food.p) || 0)
-                    }), { cal: 0, p: 0 });
+                    if (dayIndex !== -1) {
+                        const dailyTotals = (data.foods || []).reduce((acc, food) => ({
+                            cal: acc.cal + (Number(food.cal) || 0),
+                            p: acc.p + (Number(food.p) || 0)
+                        }), { cal: 0, p: 0 });
 
-                    return {
-                        day: dayName,
-                        calorias: Math.round(dailyTotals.cal),
-                        proteina: Math.round(dailyTotals.p)
-                    };
+                        weekDays[dayIndex].calorias = Math.round(dailyTotals.cal);
+                        weekDays[dayIndex].proteina = Math.round(dailyTotals.p);
+                    }
                 });
 
-                setWeeklyData(realWeekData);
+                setWeeklyData(weekDays);
 
             } catch (error) {
                 console.error("Error loading nutrition data:", error);
@@ -81,7 +114,7 @@ export function useNutrition() {
         }
 
         fetchData();
-    }, [currentUser]);
+    }, [currentUser, selectedDate]); // Re-run when selectedDate changes
 
     // Save helper
     const saveData = async (newFoods, newHydration) => {
