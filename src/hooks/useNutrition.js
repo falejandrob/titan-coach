@@ -100,6 +100,9 @@ export function useNutrition(selectedDate = new Date()) {
 
             } catch (error) {
                 console.error("Error loading nutrition data:", error);
+                if (error.code === 'permission-denied') {
+                    console.error("PERMISSION DENIED: Check Firestore Rules. Also, check if a composite index is required for this query (userId + date).");
+                }
             } finally {
                 setLoading(false);
             }

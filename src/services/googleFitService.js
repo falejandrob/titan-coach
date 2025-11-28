@@ -3,12 +3,55 @@
 const getAccessToken = () => localStorage.getItem('google_access_token');
 
 /**
- * Creates a Hydration Data Source if it doesn't exist.
+ * Helper to find or create a data source.
  */
-async function createHydrationDataSource() {
+async function getOrCreateDataSource(body) {
     const token = getAccessToken();
     if (!token) return null;
 
+    // 1. Try to create
+    try {
+        const response = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataSources', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            return data.dataStreamId;
+        }
+
+        // 2. If conflict (409) or other error, try to find existing
+        if (response.status === 409) {
+            // List all data sources and find the matching one
+            const listResponse = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataSources', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const listData = await listResponse.json();
+
+            const match = listData.dataSource.find(ds =>
+                ds.dataStreamName === body.dataStreamName &&
+                ds.dataType.name === body.dataType.name &&
+                ds.application?.name === body.application?.name
+            );
+
+            if (match) return match.dataStreamId;
+        }
+
+        console.warn("Could not create or find data source:", await response.json());
+        return null;
+
+    } catch (e) {
+        console.error("Error in getOrCreateDataSource:", e);
+        return null;
+    }
+}
+
+/**
+ * Creates a Hydration Data Source if it doesn't exist.
+ */
+async function createHydrationDataSource() {
     const body = {
         "dataStreamName": "TitanCoachHydration",
         "type": "derived",
@@ -16,71 +59,11 @@ async function createHydrationDataSource() {
         "dataType": { "name": "com.google.hydration" },
         "device": { "manufacturer": "TitanCoach", "model": "Web", "type": "phone", "uid": "titan-coach-web-client", "version": "1.0" }
     };
-
-    try {
-        const response = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataSources', {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        const data = await response.json();
-        return data.dataStreamId;
-    } catch (e) {
-        console.error("Error creating hydration data source:", e);
-        return null;
-    }
+    return await getOrCreateDataSource(body);
 }
 
 /**
  * Writes hydration data to Google Fit.
- */
-export async function writeHydrationToGoogleFit(liters, timestamp = Date.now()) {
-    const token = getAccessToken();
-    if (!token) return;
-
-    try {
-        // Try to get or create our custom data source
-        let dataSourceId = "raw:com.google.hydration:com.google.android.apps.fitness:user_input";
-
-        // Construct the dataset ID: startTime-endTime (nanoseconds)
-        const startTime = (timestamp * 1000000).toString();
-        const endTime = ((timestamp + 1000) * 1000000).toString(); // +1 second duration
-
-        const body = {
-            "minStartTimeNs": startTime,
-            "maxEndTimeNs": endTime,
-            "dataSourceId": dataSourceId,
-            "point": [{
-                "startTimeNanos": startTime,
-                "endTimeNanos": endTime,
-                "dataTypeName": "com.google.hydration",
-                "value": [{ "fpVal": liters }]
-            }]
-        };
-
-        let response = await fetch(`https://www.googleapis.com/fitness/v1/users/me/dataSources/${dataSourceId}/datasets/${startTime}-${endTime}`, {
-            method: 'PATCH',
-            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-
-        if (!response.ok) {
-            // Fallback to custom data source
-            const myDataSourceId = await createHydrationDataSource();
-            if (myDataSourceId) {
-                body.dataSourceId = myDataSourceId;
-                await fetch(`https://www.googleapis.com/fitness/v1/users/me/dataSources/${myDataSourceId}/datasets/${startTime}-${endTime}`, {
-                    method: 'PATCH',
-                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                });
-            }
-        }
-    } catch (e) {
-        console.error("Exception writing hydration:", e);
-    }
-}
-
 /**
  * Writes Nutrition (Calories & Macros) to Google Fit.
  */
