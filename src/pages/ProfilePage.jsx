@@ -11,7 +11,7 @@ import {
   Info, Check, AlertCircle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { calculateMacros } from '../utils/planGenerator';
+import { calculateMacros } from "../features/onboarding/utils/planGenerator";
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 
 export default function ProfilePage() {

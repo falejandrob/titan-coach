@@ -11,16 +11,19 @@
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
+    "@tanstack/react-query": "^5.101.0",
     "clsx": "^2.1.1",
     "firebase": "^12.6.0",
     "formik": "^2.4.9",
+    "framer-motion": "^12.40.0",
     "lucide-react": "^0.554.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.6",
     "recharts": "^3.4.1",
-    "tailwind-merge": "^3.4.0",
-    "yup": "^1.7.1"
+    "tailwind-merge": "^3.6.0",
+    "yup": "^1.7.1",
+    "zustand": "^5.0.14"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

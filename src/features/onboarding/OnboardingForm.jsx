@@ -1,232 +1,252 @@
-import React from 'react';
-import { useFormik } from 'formik';
-import * as Yup from 'yup';
-import { useNavigate } from 'react-router-dom';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../services/firebase';
+import React, { useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { generatePlan } from '../../utils/planGenerator';
-
-const validationSchema = Yup.object({
-  weight: Yup.number().required('El peso es requerido').positive(),
-  height: Yup.number().required('La altura es requerida').positive(),
-  age: Yup.number().required('La edad es requerida').positive().integer(),
-  gender: Yup.string().required('El género es requerido'),
-  activityLevel: Yup.string().required('El nivel de actividad es requerido'),
-  goal: Yup.string().required('El objetivo es requerido'),
-  location: Yup.string().required('El lugar es requerido'),
-});
+import { useCreateUser } from '../../store/queries/userQueries';
+import { generatePlan } from './utils/planGenerator';
+import { BentoCard } from '../../components/ui/BentoCard';
+import { Button } from '../../components/ui/Button';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Activity, Target, User as UserIcon, Dumbbell } from 'lucide-react';
 
 export default function OnboardingForm() {
-  const { currentUser, setHasPlan } = useAuth();
-  const navigate = useNavigate();
-
-  const formik = useFormik({
-    initialValues: {
-      weight: '',
-      height: '',
-      age: '',
-      gender: 'male',
-      activityLevel: 'sedentary',
-      goal: 'lose_fat',
-      location: 'home',
-    },
-    validationSchema,
-    onSubmit: async (values) => {
-      try {
-        // 1. Generar el plan completo
-        const { macros, weeks } = generatePlan({
-          ...values,
-          weight: Number(values.weight),
-          height: Number(values.height),
-          age: Number(values.age)
-        });
-
-        // 2. Guardar en Firestore
-        await setDoc(doc(db, 'users', currentUser.uid), {
-          profile: {
-            ...values,
-            weight: Number(values.weight),
-            height: Number(values.height),
-            age: Number(values.age),
-          },
-          macros: macros,
-          plan: weeks,
-          hasPlan: true,
-          startDate: new Date().toISOString(),
-          currentWeek: 1,
-          currentDay: 1,
-          createdAt: serverTimestamp(),
-        });
-
-        // 3. Actualizar contexto y redirigir
-        setHasPlan(true);
-        navigate('/dashboard');
-      } catch (error) {
-        console.error("Error saving profile:", error);
-        alert("Hubo un error al guardar tu perfil. Inténtalo de nuevo.");
-      }
-    },
+  const { currentUser, hasPlan } = useAuth();
+  const createUser = useCreateUser();
+  const [step, setStep] = useState(1);
+  
+  const [formData, setFormData] = useState({
+    name: currentUser?.displayName || '',
+    age: '',
+    gender: 'male',
+    weight: '',
+    height: '',
+    goal: 'lose_fat',
+    activityLevel: 'sedentary'
   });
 
+  if (hasPlan) return <Navigate to="/dashboard" replace />;
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleNext = () => setStep(s => Math.min(4, s + 1));
+  const handleBack = () => setStep(s => Math.max(1, s - 1));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const dataToSave = {
+      ...formData,
+      age: Number(formData.age),
+      weight: Number(formData.weight),
+      height: Number(formData.height)
+    };
+
+    const { macros, weeks } = generatePlan(dataToSave);
+    
+    const fullUserProfile = {
+      profile: dataToSave,
+      macros,
+      plan: weeks,
+      currentWeek: 1,
+      currentDay: 1
+    };
+
+    createUser.mutate({ userId: currentUser.uid, data: fullUserProfile }, {
+      onSuccess: () => {
+        window.location.href = '/dashboard';
+      }
+    });
+  };
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center p-4" >
-      <div className="max-w-2xl w-full bg-gray-800 rounded-xl shadow-2xl p-8 border border-gray-700">
-        <h2 className="text-3xl font-bold text-center mb-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">
-          Configura tu Plan Titán
-        </h2>
-        <p className="text-center text-gray-400 mb-8">
-          Cuéntanos sobre ti para generar tu plan de 10 semanas.
-        </p>
+    <div className="min-h-screen bg-black flex items-center justify-center p-4">
+      <BentoCard className="w-full max-w-lg relative overflow-hidden" hover={false}>
+        <div className="absolute top-0 left-0 w-full h-1 bg-white/5">
+          <motion.div 
+            className="h-full bg-blue-500"
+            initial={{ width: 0 }}
+            animate={{ width: `${(step / 4) * 100}%` }}
+          />
+        </div>
 
-        <form onSubmit={formik.handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Peso */}
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Peso (kg)</label>
-              <input
-                type="number"
-                name="weight"
-                onChange={formik.handleChange}
-                value={formik.values.weight}
-                className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                placeholder="Ej: 75"
-              />
-              {formik.touched.weight && formik.errors.weight && (
-                <div className="text-red-400 text-xs mt-1">{formik.errors.weight}</div>
+        <div className="p-4 md:p-8">
+          <h1 className="text-3xl font-black text-white mb-2 tracking-tighter">
+            Configura tu <span className="text-blue-500">Plan</span>
+          </h1>
+          <p className="text-gray-400 mb-8">Paso {step} de 4</p>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <AnimatePresence mode="wait">
+              {step === 1 && (
+                <motion.div
+                  key="step1"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-4"
+                >
+                  <div className="space-y-2">
+                    <label className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <UserIcon size={16} className="text-blue-500"/> Nombre
+                    </label>
+                    <input
+                      type="text"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      required
+                      className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-bold text-white uppercase tracking-wider">Edad</label>
+                      <input
+                        type="number"
+                        name="age"
+                        value={formData.age}
+                        onChange={handleChange}
+                        required min="16" max="100"
+                        className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-bold text-white uppercase tracking-wider">Sexo</label>
+                      <select
+                        name="gender"
+                        value={formData.gender}
+                        onChange={handleChange}
+                        className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none appearance-none"
+                      >
+                        <option value="male">Hombre</option>
+                        <option value="female">Mujer</option>
+                      </select>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {step === 2 && (
+                <motion.div
+                  key="step2"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-4"
+                >
+                  <div className="space-y-2">
+                    <label className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <Activity size={16} className="text-blue-500"/> Peso (kg)
+                    </label>
+                    <input
+                      type="number"
+                      name="weight"
+                      value={formData.weight}
+                      onChange={handleChange}
+                      required min="30" max="250"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white text-3xl font-black text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <Activity size={16} className="text-blue-500"/> Altura (cm)
+                    </label>
+                    <input
+                      type="number"
+                      name="height"
+                      value={formData.height}
+                      onChange={handleChange}
+                      required min="100" max="250"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white text-3xl font-black text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                    />
+                  </div>
+                </motion.div>
+              )}
+
+              {step === 3 && (
+                <motion.div
+                  key="step3"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-4"
+                >
+                  <label className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2 mb-4">
+                    <Target size={16} className="text-blue-500"/> Tu Objetivo Principal
+                  </label>
+                  <div className="grid grid-cols-1 gap-4">
+                    <label className={`cursor-pointer p-6 rounded-2xl border-2 transition-all ${formData.goal === 'lose_fat' ? 'border-blue-500 bg-blue-500/10' : 'border-white/10 bg-white/5 hover:border-white/30'}`}>
+                      <input type="radio" name="goal" value="lose_fat" checked={formData.goal === 'lose_fat'} onChange={handleChange} className="hidden" />
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-bold text-lg text-white">Perder Grasa</p>
+                          <p className="text-sm text-gray-400">Déficit calórico y rutinas de alta intensidad.</p>
+                        </div>
+                        <span className="text-2xl">🔥</span>
+                      </div>
+                    </label>
+                    <label className={`cursor-pointer p-6 rounded-2xl border-2 transition-all ${formData.goal === 'gain_muscle' ? 'border-blue-500 bg-blue-500/10' : 'border-white/10 bg-white/5 hover:border-white/30'}`}>
+                      <input type="radio" name="goal" value="gain_muscle" checked={formData.goal === 'gain_muscle'} onChange={handleChange} className="hidden" />
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-bold text-lg text-white">Ganar Músculo</p>
+                          <p className="text-sm text-gray-400">Superávit calórico e hipertrofia.</p>
+                        </div>
+                        <span className="text-2xl">💪</span>
+                      </div>
+                    </label>
+                  </div>
+                </motion.div>
+              )}
+
+              {step === 4 && (
+                <motion.div
+                  key="step4"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-4"
+                >
+                  <label className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2 mb-4">
+                    <Dumbbell size={16} className="text-blue-500"/> Nivel de Actividad Actual
+                  </label>
+                  <select
+                    name="activityLevel"
+                    value={formData.activityLevel}
+                    onChange={handleChange}
+                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl p-4 text-white focus:border-blue-500 outline-none appearance-none"
+                    size="5"
+                  >
+                    <option value="sedentary" className="p-3 my-1 rounded-lg">Sedentario (Poco o nada de ejercicio)</option>
+                    <option value="light" className="p-3 my-1 rounded-lg">Ligero (1-3 días/sem)</option>
+                    <option value="moderate" className="p-3 my-1 rounded-lg">Moderado (3-5 días/sem)</option>
+                    <option value="active" className="p-3 my-1 rounded-lg">Activo (6-7 días/sem)</option>
+                    <option value="very_active" className="p-3 my-1 rounded-lg">Muy Activo (Entrenamiento doble/trabajo físico)</option>
+                  </select>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="flex gap-4 pt-8">
+              {step > 1 && (
+                <Button type="button" variant="secondary" onClick={handleBack} className="w-full">
+                  Atrás
+                </Button>
+              )}
+              {step < 4 ? (
+                <Button type="button" onClick={handleNext} className="w-full">
+                  Continuar
+                </Button>
+              ) : (
+                <Button type="submit" isLoading={createUser.isPending} className="w-full">
+                  Generar Mi Plan
+                </Button>
               )}
             </div>
-
-            {/* Altura */}
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Altura (cm)</label>
-              <input
-                type="number"
-                name="height"
-                onChange={formik.handleChange}
-                value={formik.values.height}
-                className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                placeholder="Ej: 175"
-              />
-              {formik.touched.height && formik.errors.height && (
-                <div className="text-red-400 text-xs mt-1">{formik.errors.height}</div>
-              )}
-            </div>
-
-            {/* Edad */}
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Edad</label>
-              <input
-                type="number"
-                name="age"
-                onChange={formik.handleChange}
-                value={formik.values.age}
-                className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                placeholder="Ej: 25"
-              />
-              {formik.touched.age && formik.errors.age && (
-                <div className="text-red-400 text-xs mt-1">{formik.errors.age}</div>
-              )}
-            </div>
-
-            {/* Género */}
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Género</label>
-              <select
-                name="gender"
-                onChange={formik.handleChange}
-                value={formik.values.gender}
-                className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-              >
-                <option value="male">Hombre</option>
-                <option value="female">Mujer</option>
-                <option value="other">Otro</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Nivel de Actividad */}
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Nivel de Actividad</label>
-            <select
-              name="activityLevel"
-              onChange={formik.handleChange}
-              value={formik.values.activityLevel}
-              className="w-full bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-            >
-              <option value="sedentary">Sedentario (Poco o nada de ejercicio)</option>
-              <option value="light">Ligero (Ejercicio 1-3 días/semana)</option>
-              <option value="moderate">Moderado (Ejercicio 3-5 días/semana)</option>
-              <option value="active">Activo (Ejercicio 6-7 días/semana)</option>
-              <option value="very_active">Muy Activo (Trabajo físico + entreno)</option>
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Objetivo */}
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Objetivo Principal</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => formik.setFieldValue('goal', 'lose_fat')}
-                  className={`p-3 rounded-lg border text-sm font-medium transition ${formik.values.goal === 'lose_fat'
-                    ? 'bg-blue-600 border-blue-600 text-white'
-                    : 'bg-gray-700 border-gray-600 text-gray-300 hover:bg-gray-600'
-                    }`}
-                >
-                  Perder Grasa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => formik.setFieldValue('goal', 'gain_muscle')}
-                  className={`p-3 rounded-lg border text-sm font-medium transition ${formik.values.goal === 'gain_muscle'
-                    ? 'bg-blue-600 border-blue-600 text-white'
-                    : 'bg-gray-700 border-gray-600 text-gray-300 hover:bg-gray-600'
-                    }`}
-                >
-                  Ganar Músculo
-                </button>
-              </div>
-            </div>
-
-            {/* Lugar */}
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">Lugar de Entrenamiento</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => formik.setFieldValue('location', 'home')}
-                  className={`p-3 rounded-lg border text-sm font-medium transition ${formik.values.location === 'home'
-                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'bg-gray-700 border-gray-600 text-gray-300 hover:bg-gray-600'
-                    }`}
-                >
-                  Casa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => formik.setFieldValue('location', 'gym')}
-                  className={`p-3 rounded-lg border text-sm font-medium transition ${formik.values.location === 'gym'
-                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'bg-gray-700 border-gray-600 text-gray-300 hover:bg-gray-600'
-                    }`}
-                >
-                  Gimnasio
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={formik.isSubmitting}
-            className="w-full bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-700 hover:to-emerald-700 text-white font-bold py-3 px-4 rounded-lg shadow-lg transform transition hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed mt-8"
-          >
-            {formik.isSubmitting ? 'Generando Plan...' : 'Generar Plan de 10 Semanas'}
-          </button>
-        </form>
-      </div>
-    </div >
+          </form>
+        </div>
+      </BentoCard>
+    </div>
   );
 }
