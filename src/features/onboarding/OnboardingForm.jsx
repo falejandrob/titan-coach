@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCreateUser } from '../../store/queries/userQueries';
 import { generatePlan } from './utils/planGenerator';
@@ -9,8 +9,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Activity, Target, User as UserIcon, Dumbbell } from 'lucide-react';
 
 export default function OnboardingForm() {
-  const { currentUser, hasPlan } = useAuth();
+  const { currentUser, hasPlan, setHasPlan } = useAuth();
   const createUser = useCreateUser();
+  const navigate = useNavigate();
   const [step, setStep] = useState(1);
   
   const [formData, setFormData] = useState({
@@ -49,12 +50,14 @@ export default function OnboardingForm() {
       macros,
       plan: weeks,
       currentWeek: 1,
-      currentDay: 1
+      currentDay: 1,
+      hasPlan: true
     };
 
     createUser.mutate({ userId: currentUser.uid, data: fullUserProfile }, {
       onSuccess: () => {
-        window.location.href = '/dashboard';
+        setHasPlan(true);
+        navigate('/dashboard');
       }
     });
   };
