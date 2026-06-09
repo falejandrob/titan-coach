@@ -59,32 +59,33 @@ export function calculateMacros(userData) {
  * @returns {Object} - Objeto con macros y plan de 10 semanas.
  */
 export function generatePlan(userData) {
-  const { location, goal } = userData;
-  
   const macros = calculateMacros(userData);
 
-  // 3. Generar Rutina de 10 Semanas
+  // 3. Generar Rutina de 10 Semanas (Push/Pull Máquinas)
   const weeks = [];
-  const exercisesDB = {
-    home: {
-      push: ['Flexiones', 'Pike Pushups', 'Fondos en Silla', 'Flexiones Diamante'],
-      pull: ['Remo con Mesa', 'Superman', 'Remo con Mochila', 'Curl de Bíceps con Botellas'],
-      legs: ['Sentadillas', 'Zancadas', 'Sentadilla Búlgara', 'Puente de Glúteo'],
-      core: ['Plancha', 'Mountain Climbers', 'Leg Raises', 'Russian Twists'],
-      cardio: ['Burpees', 'Jumping Jacks', 'High Knees', 'Sombra de Boxeo']
-    },
-    gym: {
-      push: ['Press Banca', 'Press Militar', 'Extensiones de Tríceps', 'Aperturas'],
-      pull: ['Jalón al Pecho', 'Remo con Barra', 'Curl de Bíceps', 'Face Pulls'],
-      legs: ['Sentadilla con Barra', 'Prensa', 'Peso Muerto Rumano', 'Extensiones de Cuádriceps'],
-      core: ['Crunch en Polea', 'Elevación de Piernas', 'Plancha con Peso', 'Woodchoppers'],
-      cardio: ['Cinta', 'Elíptica', 'Remo', 'Escaleras']
-    }
+  
+  const routines = {
+    pushA: [
+      { name: 'Press Pecho Convergente (Máquina)', sets: 2, reps: '8-10' },
+      { name: 'Press Inclinado (Multi)', sets: 2, reps: '8-10' },
+      { name: 'Elevaciones Laterales', sets: 2, reps: '10-12' }
+    ],
+    pullA: [
+      { name: 'Jalón al Pecho (Polea)', sets: 2, reps: '8-10' },
+      { name: 'Remo Divergente Apoyo Pecho', sets: 2, reps: '8-10' },
+      { name: 'Curl Bíceps (Predicador)', sets: 2, reps: '10-12' }
+    ],
+    pushB: [
+      { name: 'Prensa de Piernas/Hack', sets: 2, reps: '10-12' },
+      { name: 'Press Hombros Convergente', sets: 2, reps: '8-10' },
+      { name: 'Ext. Tríceps (Polea Alta)', sets: 2, reps: '10-12' }
+    ],
+    pullB: [
+      { name: 'Curl Femoral (Tumbado/Sentado)', sets: 2, reps: '10-12' },
+      { name: 'Remo Gironda', sets: 2, reps: '8-10' },
+      { name: 'Curl Bíceps (Polea Baja)', sets: 2, reps: '10-12' }
+    ]
   };
-
-  const selectedExercises = exercisesDB[location === 'gym' ? 'gym' : 'home'];
-  const reps = goal === 'gain_muscle' ? '8-12' : '12-15';
-  const sets = 3;
 
   for (let w = 1; w <= 10; w++) {
     const weekPlan = {
@@ -92,33 +93,25 @@ export function generatePlan(userData) {
       days: []
     };
 
-    // Estructura semanal simple: Push/Pull/Legs/FullBody
     const schedule = [
-      { name: 'Día 1: Empuje + Pierna', type: ['push', 'legs'] },
-      { name: 'Día 2: Descanso Activo', type: ['cardio'] },
-      { name: 'Día 3: Tracción + Core', type: ['pull', 'core'] },
-      { name: 'Día 4: Descanso', type: [] },
-      { name: 'Día 5: Full Body', type: ['push', 'pull', 'legs', 'core'] },
-      { name: 'Día 6: Cardio HIIT', type: ['cardio'] },
-      { name: 'Día 7: Descanso Total', type: [] }
+      { name: 'Día 1: Push A', routine: routines.pushA },
+      { name: 'Día 2: Pull A', routine: routines.pullA },
+      { name: 'Día 3: Descanso', routine: null },
+      { name: 'Día 4: Push B', routine: routines.pushB },
+      { name: 'Día 5: Pull B', routine: routines.pullB },
+      { name: 'Día 6: Descanso', routine: null },
+      { name: 'Día 7: Descanso', routine: null }
     ];
 
-    schedule.forEach((day, index) => {
-      if (day.type.length === 0) {
+    schedule.forEach((day) => {
+      if (!day.routine) {
         weekPlan.days.push({ dayName: day.name, isRest: true, exercises: [] });
       } else {
-        const dayExercises = day.type.map(type => {
-          const list = selectedExercises[type];
-          // Rotación simple de ejercicios
-          const exName = list[(w - 1 + index) % list.length];
-          return {
-            name: exName,
-            sets: sets,
-            reps: reps,
-            completed: false // Estado inicial
-          };
-        });
-        weekPlan.days.push({ dayName: day.name, isRest: false, exercises: dayExercises });
+        const exercises = day.routine.map(ex => ({
+          ...ex,
+          completed: false
+        }));
+        weekPlan.days.push({ dayName: day.name, isRest: false, exercises });
       }
     });
 

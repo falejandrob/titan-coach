@@ -675,6 +675,14 @@ export default function NutritionPage() {
     </div>
   );
 }
+iveContainer>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // --- Subcomponents ---
 
