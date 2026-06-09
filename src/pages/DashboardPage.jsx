@@ -633,15 +633,6 @@ export default function DashboardPage() {
     </div >
   );
 }
-lassName="text-xs text-gray-400 mb-1">Meta diaria</p>
-              </div>
-            </div>
-          </div >
-        </div >
-      </div >
-    </div >
-  );
-}
 
 function MacroCard({ title, value, color, icon, tooltip, bgColor, borderColor }) {
   const [showTooltip, setShowTooltip] = useState(false);
