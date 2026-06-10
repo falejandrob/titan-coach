@@ -18,10 +18,11 @@ export default function AppLayout() {
     <div className="min-h-screen bg-black text-white pb-20 md:pb-0 md:pl-64">
       {/* Sidebar Desktop */}
       <aside className="hidden md:flex flex-col w-64 bg-black fixed inset-y-0 left-0 border-r border-white/5 z-50">
-        <div className="p-8">
+        <div className="p-8 pb-4">
           <h1 className="text-2xl font-black text-white tracking-tighter">
             TITAN<span className="text-blue-500">COACH</span>
           </h1>
+          <p className="text-xs text-gray-500 font-mono mt-1">v3.0.0 (Gym Tracker Edition)</p>
         </div>
         <nav className="flex-1 px-4 space-y-2 mt-4">
           {navItems.map((item) => {

@@ -88,10 +88,21 @@ export const generatePlan = (userData) => {
       if (!day.routine) {
         weekPlan.days.push({ dayName: day.name, isRest: true, exercises: [] });
       } else {
-        const exercises = day.routine.map(ex => ({
-          ...ex,
-          completed: false
-        }));
+        const exercises = day.routine.map(ex => {
+          const setsArray = Array.from({ length: ex.sets }, () => ({
+            weight: '',
+            reps: '',
+            completed: false
+          }));
+          
+          return {
+            name: ex.name,
+            targetSets: ex.sets,
+            targetReps: ex.reps,
+            completed: false,
+            sets: setsArray
+          };
+        });
         weekPlan.days.push({ dayName: day.name, isRest: false, exercises });
       }
     });

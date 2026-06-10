@@ -230,10 +230,6 @@ export default function ProfilePage() {
             <h1 className="text-3xl font-bold text-white mb-1">{currentUser?.displayName}</h1>
             <p className="text-gray-400 mb-3">{currentUser?.email}</p>
             <div className="flex items-center flex-wrap justify-center md:justify-start gap-2">
-              <span className="px-3 py-1.5 bg-blue-900/50 text-blue-400 text-xs font-bold rounded-full border border-blue-700 flex items-center gap-1">
-                <Award size={14} />
-                MIEMBRO TITÁN
-              </span>
               <span className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs rounded-full">
                 📅 Unido el {new Date(currentUser?.metadata.creationTime).toLocaleDateString('es-ES')}
               </span>
@@ -362,7 +358,7 @@ export default function ProfilePage() {
               <Target className="text-purple-500" size={24} /> Tu Plan Actual
             </h2>
 
-            <div className="grid md:grid-cols-2 gap-4 mb-6">
+            <div className="grid md:grid-cols-1 gap-4 mb-6">
               <div className="flex items-center gap-4 p-4 bg-gradient-to-br from-orange-900/30 to-red-900/30 rounded-xl border border-orange-800/50">
                 <div className="p-3 bg-orange-500/20 rounded-xl">
                   <Flame size={28} className="text-orange-400" />
@@ -371,18 +367,6 @@ export default function ProfilePage() {
                   <p className="text-xs text-orange-300 uppercase tracking-wider font-semibold">Objetivo</p>
                   <p className="font-bold text-white text-lg">
                     {userData?.profile?.goal === 'lose_fat' ? '🔥 Perder Grasa' : '💪 Ganar Músculo'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 p-4 bg-gradient-to-br from-emerald-900/30 to-teal-900/30 rounded-xl border border-emerald-800/50">
-                <div className="p-3 bg-emerald-500/20 rounded-xl">
-                  {userData?.profile?.location === 'home' ? <Home size={28} className="text-emerald-400" /> : <MapPin size={28} className="text-emerald-400" />}
-                </div>
-                <div>
-                  <p className="text-xs text-emerald-300 uppercase tracking-wider font-semibold">Lugar</p>
-                  <p className="font-bold text-white text-lg">
-                    {userData?.profile?.location === 'home' ? '🏠 Casa' : '🏋️ Gimnasio'}
                   </p>
                 </div>
               </div>
