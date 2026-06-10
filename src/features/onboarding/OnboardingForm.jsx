@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars */
 import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -5,7 +6,7 @@ import { useCreateUser } from '../../store/queries/userQueries';
 import { generatePlan } from './utils/planGenerator';
 import { BentoCard } from '../../components/ui/BentoCard';
 import { Button } from '../../components/ui/Button';
-import { AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Activity, Target, User as UserIcon, Dumbbell } from 'lucide-react';
 
 export default function OnboardingForm() {

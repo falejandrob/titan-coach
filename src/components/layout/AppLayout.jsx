@@ -22,7 +22,7 @@ export default function AppLayout() {
           <h1 className="text-2xl font-black text-white tracking-tighter">
             TITAN<span className="text-blue-500">COACH</span>
           </h1>
-          <p className="text-xs text-gray-500 font-mono mt-1">v3.1.1 (Gym Tracker Edition)</p>
+          <p className="text-xs text-gray-500 font-mono mt-1">v3.1.2 (Gym Tracker Edition)</p>
         </div>
         <nav className="flex-1 px-4 space-y-2 mt-4">
           {navItems.map((item) => {
