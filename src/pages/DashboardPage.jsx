@@ -131,6 +131,17 @@ export default function DashboardPage() {
     const exercise = ensureModernStructure(newPlan[currentWeekView - 1].days[dayIndex].exercises[exerciseIndex]);
     
     const currentSet = exercise.sets[setIndex];
+    
+    // Validate weight and reps before marking a set as completed
+    if (!currentSet.completed) {
+      const weightVal = Number(currentSet.weight);
+      const repsVal = Number(currentSet.reps);
+      if (!currentSet.weight || isNaN(weightVal) || weightVal <= 0 || !currentSet.reps || isNaN(repsVal) || repsVal <= 0) {
+        alert('Por favor, ingresa valores numéricos de Peso y Repeticiones mayores a 0 antes de marcar la serie como completada.');
+        return;
+      }
+    }
+
     currentSet.completed = !currentSet.completed;
 
     // Check if exercise is fully completed now

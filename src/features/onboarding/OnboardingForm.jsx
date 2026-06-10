@@ -13,6 +13,7 @@ export default function OnboardingForm() {
   const createUser = useCreateUser();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [errors, setErrors] = useState({});
   
   const [formData, setFormData] = useState({
     name: currentUser?.displayName || '',
@@ -29,13 +30,62 @@ export default function OnboardingForm() {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    // Clear error for field on change
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
   };
 
-  const handleNext = () => setStep(s => Math.min(4, s + 1));
-  const handleBack = () => setStep(s => Math.max(1, s - 1));
+  const validateStep = (currentStep) => {
+    const newErrors = {};
+
+    if (currentStep === 1) {
+      if (!formData.name || formData.name.trim() === '') {
+        newErrors.name = 'El nombre es obligatorio';
+      }
+      const ageNum = Number(formData.age);
+      if (!formData.age) {
+        newErrors.age = 'La edad es obligatoria';
+      } else if (isNaN(ageNum) || ageNum < 13 || ageNum > 100) {
+        newErrors.age = 'La edad debe estar entre 13 y 100 años';
+      }
+    }
+
+    if (currentStep === 2) {
+      const weightNum = Number(formData.weight);
+      if (!formData.weight) {
+        newErrors.weight = 'El peso es obligatorio';
+      } else if (isNaN(weightNum) || weightNum < 30 || weightNum > 300) {
+        newErrors.weight = 'El peso debe estar entre 30 y 300 kg';
+      }
+
+      const heightNum = Number(formData.height);
+      if (!formData.height) {
+        newErrors.height = 'La altura es obligatoria';
+      } else if (isNaN(heightNum) || heightNum < 100 || heightNum > 250) {
+        newErrors.height = 'La altura debe estar entre 100 y 250 cm';
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleNext = () => {
+    if (validateStep(step)) {
+      setStep(s => Math.min(4, s + 1));
+    }
+  };
+
+  const handleBack = () => {
+    setErrors({});
+    setStep(s => Math.max(1, s - 1));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!validateStep(step)) return;
+
     const dataToSave = {
       ...formData,
       age: Number(formData.age),
@@ -99,8 +149,9 @@ export default function OnboardingForm() {
                       value={formData.name}
                       onChange={handleChange}
                       required
-                      className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className={`w-full bg-white/5 border rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all outline-none ${errors.name ? 'border-red-500/50' : 'border-white/10'}`}
                     />
+                    {errors.name && <p className="text-red-400 text-xs font-bold mt-1">{errors.name}</p>}
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
@@ -110,9 +161,10 @@ export default function OnboardingForm() {
                         name="age"
                         value={formData.age}
                         onChange={handleChange}
-                        required min="16" max="100"
-                        className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                        required min="13" max="100"
+                        className={`w-full bg-white/5 border rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none ${errors.age ? 'border-red-500/50' : 'border-white/10'}`}
                       />
+                      {errors.age && <p className="text-red-400 text-xs font-bold mt-1">{errors.age}</p>}
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-bold text-white uppercase tracking-wider">Sexo</label>
@@ -120,7 +172,7 @@ export default function OnboardingForm() {
                         name="gender"
                         value={formData.gender}
                         onChange={handleChange}
-                        className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none appearance-none"
+                        className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none appearance-none font-medium"
                       >
                         <option value="male">Hombre</option>
                         <option value="female">Mujer</option>
@@ -147,9 +199,10 @@ export default function OnboardingForm() {
                       name="weight"
                       value={formData.weight}
                       onChange={handleChange}
-                      required min="30" max="250"
-                      className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white text-3xl font-black text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                      required min="30" max="300"
+                      className={`w-full bg-white/5 border rounded-xl p-4 text-white text-3xl font-black text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none ${errors.weight ? 'border-red-500/50' : 'border-white/10'}`}
                     />
+                    {errors.weight && <p className="text-red-400 text-xs font-bold mt-1 text-center">{errors.weight}</p>}
                   </div>
                   <div className="space-y-2">
                     <label className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
@@ -161,8 +214,9 @@ export default function OnboardingForm() {
                       value={formData.height}
                       onChange={handleChange}
                       required min="100" max="250"
-                      className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white text-3xl font-black text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
+                      className={`w-full bg-white/5 border rounded-xl p-4 text-white text-3xl font-black text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none ${errors.height ? 'border-red-500/50' : 'border-white/10'}`}
                     />
+                    {errors.height && <p className="text-red-400 text-xs font-bold mt-1 text-center">{errors.height}</p>}
                   </div>
                 </motion.div>
               )}

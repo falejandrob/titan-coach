@@ -30,6 +30,7 @@ export default function ProfilePage() {
 
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({});
+  const [errors, setErrors] = useState({});
   const [showResetModal, setShowResetModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
 
@@ -41,33 +42,44 @@ export default function ProfilePage() {
   }, [userData, isEditing]);
 
 
-
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: null }));
+    }
   };
 
   const handleSave = () => {
-    // Validate inputs
-    if (!formData.weight || !formData.height || !formData.age) {
-      alert('Por favor completa todos los campos requeridos');
+    const newErrors = {};
+
+    const weightNum = Number(formData.weight);
+    if (!formData.weight) {
+      newErrors.weight = 'El peso es obligatorio';
+    } else if (isNaN(weightNum) || weightNum < 30 || weightNum > 300) {
+      newErrors.weight = 'El peso debe estar entre 30 y 300 kg';
+    }
+
+    const heightNum = Number(formData.height);
+    if (!formData.height) {
+      newErrors.height = 'La altura es obligatoria';
+    } else if (isNaN(heightNum) || heightNum < 100 || heightNum > 250) {
+      newErrors.height = 'La altura debe estar entre 100 y 250 cm';
+    }
+
+    const ageNum = Number(formData.age);
+    if (!formData.age) {
+      newErrors.age = 'La edad es obligatoria';
+    } else if (isNaN(ageNum) || ageNum < 13 || ageNum > 100) {
+      newErrors.age = 'La edad debe estar entre 13 y 100 años';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
 
-    if (formData.weight < 30 || formData.weight > 300) {
-      alert('El peso debe estar entre 30 y 300 kg');
-      return;
-    }
-
-    if (formData.height < 100 || formData.height > 250) {
-      alert('La altura debe estar entre 100 y 250 cm');
-      return;
-    }
-
-    if (formData.age < 13 || formData.age > 100) {
-      alert('La edad debe estar entre 13 y 100 años');
-      return;
-    }
+    setErrors({});
 
     const newProfile = {
       ...userData?.profile,
@@ -88,7 +100,6 @@ export default function ProfilePage() {
         setIsEditing(false);
         // Save weight history
         saveWeightHistory.mutate({ weight: Number(formData.weight) });
-        alert('Perfil y macros actualizados correctamente');
       },
       onError: () => {
         alert('Error al actualizar el perfil');
@@ -255,6 +266,7 @@ export default function ProfilePage() {
                 disabled={!isEditing}
                 tooltip="Tu peso actual en kilogramos"
                 color="text-blue-400"
+                error={errors.weight}
               />
               <PhysicalDataCard
                 icon={<Ruler className="w-6 h-6" />}
@@ -266,6 +278,7 @@ export default function ProfilePage() {
                 disabled={!isEditing}
                 tooltip="Tu altura en centímetros"
                 color="text-emerald-400"
+                error={errors.height}
               />
               <PhysicalDataCard
                 icon={<Calendar className="w-6 h-6" />}
@@ -277,6 +290,7 @@ export default function ProfilePage() {
                 disabled={!isEditing}
                 tooltip="Tu edad actual"
                 color="text-purple-400"
+                error={errors.age}
               />
               <div className="p-4 bg-gray-900/50 rounded-xl border border-gray-700 hover:border-gray-600 transition group">
                 <div className="flex items-center justify-between mb-2">
@@ -444,9 +458,9 @@ export default function ProfilePage() {
 }
 
 // Physical Data Card Component
-function PhysicalDataCard({ icon, label, value, unit, name, onChange, disabled, tooltip, color }) {
+function PhysicalDataCard({ icon, label, value, unit, name, onChange, disabled, tooltip, color, error }) {
   return (
-    <div className="p-4 bg-gray-900/50 rounded-xl border border-gray-700 hover:border-gray-600 transition group">
+    <div className={`p-4 bg-gray-900/50 rounded-xl border transition group ${error ? 'border-red-500/50' : 'border-gray-700 hover:border-gray-600'}`}>
       <div className="flex items-center justify-between mb-2">
         <label className="flex items-center gap-2 text-sm font-semibold text-gray-300">
           <span className={color}>{icon}</span>
@@ -465,6 +479,7 @@ function PhysicalDataCard({ icon, label, value, unit, name, onChange, disabled, 
         />
         <span className="text-gray-400 text-sm font-medium">{unit}</span>
       </div>
+      {error && <p className="text-red-400 text-xs mt-1.5 font-bold">{error}</p>}
     </div>
   );
 }
