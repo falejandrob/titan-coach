@@ -61,7 +61,27 @@ Validar todas las rutas (Login, Onboarding, Dashboard, Nutrition, Profile), la p
 - [ ] Comprobar que en móviles la navegación inferior flota correctamente (`pb-safe`) y no se solapa con el "home indicator" de iOS.
 - [ ] Confirmar que al hacer clic en los botones (ej. "Atrás", "Continuar"), haya una sutil respuesta de `framer-motion` (`scale: 0.98`).
 
+### 3.6. Sistema Híbrido de Entrenamientos y Sobrecarga Progresiva (v3.3.0)
+| ID | Descripción | Acción | Resultado Esperado | Estado |
+|---|---|---|---|---|
+| WRK-01 | Cancelar entrenamiento activo | Clic en "Cancelar" y confirmar. | Limpia el entrenamiento activo en Firestore sin guardarlo en el historial. Vuelve a la pantalla principal. | ✅ |
+| WRK-02 | Iniciar Plan de 10 Semanas | Clic en "Empezar Plan de 10 Semanas". | Guarda `activeProgram` en Firestore. Muestra el panel con progreso 0%, semana 1, día 1 y la primera sesión (Push A). | ✅ |
+| WRK-03 | Iniciar entrenamiento de plan | Clic en "Iniciar Día X". | Carga la sesión del plan con los ejercicios predefinidos y series pre-completadas con sobrecarga si corresponde. | ✅ |
+| WRK-04 | Sobrecarga Progresiva (Completo) | Completar todas las series de un ejercicio, guardar, e iniciar otra sesión. | El peso de la nueva sesión se incrementa automáticamente en `+2.5kg` para ese ejercicio. | ✅ |
+| WRK-05 | Sobrecarga Progresiva (Incompleto) | Dejar alguna serie sin completar, guardar, e iniciar otra sesión. | El peso del ejercicio en la nueva sesión se mantiene igual al anterior (sin incremento). | ✅ |
+| WRK-06 | Calendario de Entrenamientos | Registrar entrenamientos y hacer clic en fechas. | Los días entrenados muestran indicador azul. Clicar en un día muestra el desglose exacto (series/peso/reps) en la barra lateral. | ✅ |
+| WRK-07 | Avance del Plan de 10 Semanas | Finalizar entrenamiento del plan. | Incrementa el día de 1 a 4. Si el día era 4, incrementa la semana. En la semana 10, día 4, el plan finaliza y limpia el estado. | ✅ |
+
+---
+
+## 4. UI/UX y Sistema de Diseño (OLED Bento)
+- [x] Verificar que el fondo de la página sea negro puro `#000000` (`bg-black`).
+- [x] Verificar que los bordes de `BentoCard` sean sutiles (`border-white/10`) y el difuminado funcione en Safari (`-webkit-backdrop-filter`).
+- [x] Comprobar que en móviles la navegación inferior flota correctamente (`pb-safe`) y no se solapa con el "home indicator" de iOS.
+- [x] Confirmar que al hacer clic en los botones (ej. "Atrás", "Continuar"), haya una sutil respuesta de `framer-motion` (`scale: 0.98`).
+
 ## 5. Criterios de Éxito
 1. Ninguna página arroja errores al refrescar directamente el navegador (`F5`).
 2. Las peticiones a Firebase disminuyen un 40% debido a `staleTime: 10 min` en TanStack Query.
 3. El despliegue de Vercel está completamente en verde (sin errores de dependencias de `lucide-react` ni sintaxis residual).
+4. Pruebas unitarias de progresión de cargas aprobadas al 100% (`npx vitest run`).
