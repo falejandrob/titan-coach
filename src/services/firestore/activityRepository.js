@@ -1,28 +1,7 @@
-import { doc, getDoc, setDoc, updateDoc, deleteField, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteField, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
 export const activityRepository = {
-  getDailyActivity: async (userId, dateStr) => {
-    if (!userId || !dateStr) throw new Error("Missing userId or dateStr");
-    const docRef = doc(db, 'activity', `${userId}_${dateStr}`);
-    const docSnap = await getDoc(docRef);
-    if (!docSnap.exists()) return { steps: 0 };
-    return docSnap.data();
-  },
-
-  saveDailyActivity: async (userId, dateStr, data) => {
-    if (!userId || !dateStr) throw new Error("Missing userId or dateStr");
-    const docRef = doc(db, 'activity', `${userId}_${dateStr}`);
-    const payload = {
-      userId,
-      date: dateStr,
-      ...data,
-      lastUpdated: new Date().toISOString()
-    };
-    await setDoc(docRef, payload, { merge: true });
-    return payload;
-  },
-
   saveWeightHistory: async (userId, weight) => {
     if (!userId) throw new Error("Missing userId");
     const timestamp = new Date().toISOString();

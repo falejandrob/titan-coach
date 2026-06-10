@@ -15,10 +15,10 @@ Eres el agente de desarrollo oficial de este repositorio. Lee y memoriza estas r
 ## 📂 Nueva Arquitectura de Carpetas (Feature-Sliced Design simplificado)
 
 *   `/src/features`: Lógica de negocio agrupada por dominio (ej. `auth/`, `onboarding/`). Contiene sus propias vistas y utilidades específicas.
-*   `/src/pages`: Vistas ensambladoras principales (`DashboardPage.jsx`, `NutritionPage.jsx`). Estas vistas consumen los hooks de React Query.
+*   `/src/pages`: Vistas ensambladoras principales (`DashboardPage.jsx`, `ProfilePage.jsx`). Estas vistas consumen los hooks de React Query.
 *   `/src/components/ui`: Componentes primitivos, estúpidos y reutilizables (`Button.jsx`, `BentoCard.jsx`). Todos deben tener soporte nativo para el modo OLED y animaciones ligeras.
 *   `/src/components/layout`: Componentes de estructura global (`AppLayout.jsx`).
-*   `/src/services`: Servicios externos aislados (`firestore/`, `googleFitService.js`).
+*   `/src/services`: Servicios externos aislados (`firestore/`).
 *   `/src/store`: Gestión de estado. `useUserStore.js` para Zustand y la carpeta `queries/` para TanStack Query.
 *   `/src/providers`: Envoltorios de contexto globales (`AppProviders.jsx`, `queryClient.js`).
 

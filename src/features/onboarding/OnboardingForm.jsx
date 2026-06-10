@@ -5,7 +5,7 @@ import { useCreateUser } from '../../store/queries/userQueries';
 import { generatePlan } from './utils/planGenerator';
 import { BentoCard } from '../../components/ui/BentoCard';
 import { Button } from '../../components/ui/Button';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import { Activity, Target, User as UserIcon, Dumbbell } from 'lucide-react';
 
 export default function OnboardingForm() {

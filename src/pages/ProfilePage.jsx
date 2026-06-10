@@ -1,11 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNutrition } from '../hooks/useNutrition';
-import { useGoogleFit } from '../hooks/useGoogleFit';
 import { useUserProfile, useUpdateUser } from '../store/queries/userQueries';
 import { 
-  useDailyActivity, 
-  useSaveActivity, 
   useSaveWeightHistory, 
   useResetPlan, 
   useResetOnboarding 
@@ -13,7 +9,7 @@ import {
 import {
   User, Settings, LogOut, RefreshCw, MapPin, Target,
   Scale, Ruler, Calendar, Activity, Home, Flame,
-  TrendingDown, Award, Droplets, Lightbulb, Camera,
+  TrendingDown, Award, Lightbulb, Camera,
   Info, Check, AlertCircle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -23,16 +19,11 @@ import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 export default function ProfilePage() {
   const { currentUser, logout, setHasPlan } = useAuth();
   const navigate = useNavigate();
-  const { hydrationGlasses, updateHydration } = useNutrition();
-  const { steps: googleSteps } = useGoogleFit();
 
   // Queries & Mutations
   const { data: userData, isLoading: userLoading } = useUserProfile();
   const updateUser = useUpdateUser();
   
-  const todayStr = new Date().toISOString().split('T')[0];
-  const { data: dailyActivityData, isLoading: activityLoading } = useDailyActivity(todayStr);
-  const saveActivity = useSaveActivity();
   const saveWeightHistory = useSaveWeightHistory();
   const resetPlan = useResetPlan();
   const resetOnboarding = useResetOnboarding();
@@ -49,14 +40,7 @@ export default function ProfilePage() {
     }
   }, [userData, isEditing]);
 
-  const dailySteps = dailyActivityData?.steps || 0;
 
-  // Sync Google Fit Steps
-  useEffect(() => {
-    if (googleSteps > dailySteps && currentUser) {
-      saveActivity.mutate({ dateStr: todayStr, data: { steps: googleSteps } });
-    }
-  }, [googleSteps, dailySteps, saveActivity, todayStr, currentUser]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -112,10 +96,7 @@ export default function ProfilePage() {
     });
   };
 
-  const handleUpdateSteps = () => {
-    const newSteps = dailySteps + 100;
-    saveActivity.mutate({ dateStr: todayStr, data: { steps: newSteps } });
-  };
+
 
   const handleResetPlan = () => {
     resetPlan.mutate(undefined, {
@@ -178,17 +159,15 @@ export default function ProfilePage() {
   };
 
   const dailyTips = [
-    "💧 Bebe al menos 2 litros de agua al día para mantener tu cuerpo hidratado",
-    "🥗 Las proteínas ayudan a construir y reparar tus músculos después del entrenamiento",
     "😴 Duerme 7-8 horas diarias para una recuperación óptima",
     "🔥 El calentamiento previene lesiones y mejora tu rendimiento",
     "🏃 La constancia es más importante que la intensidad",
-    "🥑 Las grasas saludables son esenciales para tu metabolismo"
+    "💪 Utiliza la sobrecarga progresiva (aumenta peso, repeticiones o series gradualmente) para seguir mejorando"
   ];
 
   const [currentTip] = useState(() => dailyTips[Math.floor(Math.random() * dailyTips.length)]);
 
-  if (userLoading || activityLoading) return <div className="text-center text-white mt-20">Cargando perfil...</div>;
+  if (userLoading) return <div className="text-center text-white mt-20">Cargando perfil...</div>;
 
   const weeklyProgress = calculateWeeklyProgress();
   const progressData = [
@@ -403,57 +382,6 @@ export default function ProfilePage() {
 
         {/* Right Column - Actions */}
         <div className="space-y-6">
-          {/* Daily Steps */}
-          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
-            <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-              <Activity className="text-yellow-500" size={24} /> Pasos Diarios
-            </h2>
-            <div className="flex items-end justify-between mb-4">
-              <div>
-                <p className="text-4xl font-bold text-white">{dailySteps}</p>
-                <p className="text-gray-400 text-sm">pasos hoy</p>
-              </div>
-              <button
-                onClick={handleUpdateSteps}
-                className="bg-yellow-600 hover:bg-yellow-500 text-white p-3 rounded-xl transition shadow-lg shadow-yellow-900/20"
-              >
-                <RefreshCw size={20} />
-              </button>
-            </div>
-            <div className="w-full bg-gray-700 rounded-full h-2">
-              <div
-                className="bg-yellow-500 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min((dailySteps / 10000) * 100, 100)}%` }}
-              ></div>
-            </div>
-            <p className="text-right text-xs text-gray-400 mt-1">Meta: 10,000</p>
-          </div>
-
-          {/* Hydration */}
-          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
-            <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-              <Droplets className="text-blue-500" size={24} /> Hidratación
-            </h2>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex gap-1">
-                {[...Array(8)].map((_, i) => (
-                  <div
-                    key={i}
-                    className={`w-3 h-8 rounded-full ${i < hydrationGlasses ? 'bg-blue-500' : 'bg-gray-700'
-                      } transition-all duration-300`}
-                  ></div>
-                ))}
-              </div>
-              <span className="text-2xl font-bold text-white">{hydrationGlasses}/8</span>
-            </div>
-            <button
-              onClick={() => updateHydration(Math.min(hydrationGlasses + 1, 8))}
-              disabled={hydrationGlasses >= 8}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold transition shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2"
-            >
-              <Droplets size={20} /> {hydrationGlasses >= 8 ? 'Meta alcanzada 🎉' : 'Registrar Vaso'}
-            </button>
-          </div>
 
           {/* Daily Tip */}
           <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg bg-gradient-to-br from-purple-900/20 to-blue-900/20">

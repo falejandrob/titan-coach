@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -7,7 +8,6 @@ import AppLayout from '../components/layout/AppLayout';
 // Esto divide el gran archivo de 1.16MB en chunks más pequeños por página.
 const LoginPage = lazy(() => import('../features/auth/LoginPage'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
-const NutritionPage = lazy(() => import('../pages/NutritionPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 const OnboardingForm = lazy(() => import('../features/onboarding/OnboardingForm'));
 
@@ -81,14 +81,7 @@ export const router = createBrowserRouter([
           </SuspenseWrapper>
         )
       },
-      { 
-        path: 'nutrition', 
-        element: (
-          <SuspenseWrapper>
-            <NutritionPage />
-          </SuspenseWrapper>
-        )
-      },
+
       { 
         path: 'profile', 
         element: (

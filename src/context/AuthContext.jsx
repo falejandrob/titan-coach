@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { auth, db } from '../services/firebase';
+import { auth } from '../services/firebase';
 import {
   GoogleAuthProvider,
   signInWithPopup,
@@ -42,9 +42,6 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
-    // Clear Google Fit tokens on logout
-    localStorage.removeItem('google_access_token');
-    localStorage.removeItem('google_token_expiry');
     return signOut(auth);
   }
 

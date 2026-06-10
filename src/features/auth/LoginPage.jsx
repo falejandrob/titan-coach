@@ -1,7 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { motion } from 'framer-motion';
 
 export default function LoginPage() {
   const { loginWithGoogle, currentUser, loading, hasPlan } = useAuth();

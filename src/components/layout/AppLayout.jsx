@@ -1,7 +1,8 @@
+/* eslint-disable no-unused-vars */
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { LayoutDashboard, Utensils, User, LogOut } from 'lucide-react';
+import { LayoutDashboard, User, LogOut } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function AppLayout() {
@@ -10,7 +11,6 @@ export default function AppLayout() {
 
   const navItems = [
     { path: '/dashboard', icon: <LayoutDashboard size={24} />, label: 'Plan' },
-    { path: '/nutrition', icon: <Utensils size={24} />, label: 'Nutrición' },
     { path: '/profile', icon: <User size={24} />, label: 'Perfil' },
   ];
 
@@ -22,7 +22,7 @@ export default function AppLayout() {
           <h1 className="text-2xl font-black text-white tracking-tighter">
             TITAN<span className="text-blue-500">COACH</span>
           </h1>
-          <p className="text-xs text-gray-500 font-mono mt-1">v3.0.0 (Gym Tracker Edition)</p>
+          <p className="text-xs text-gray-500 font-mono mt-1">v3.1.0 (Gym Tracker Edition)</p>
         </div>
         <nav className="flex-1 px-4 space-y-2 mt-4">
           {navItems.map((item) => {

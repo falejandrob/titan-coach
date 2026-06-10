@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+/* eslint-disable no-unused-vars */
+import React, { useState, useEffect } from 'react';
 import { useUserProfile, useUpdateUser } from '../store/queries/userQueries';
 import { BentoCard } from '../components/ui/BentoCard';
 import { Button } from '../components/ui/Button';
@@ -8,7 +9,6 @@ import {
   Zap, Flame, Utensils, Calendar, 
   ChevronLeft, ChevronRight, Dumbbell, CheckCircle, Circle, History, Plus
 } from 'lucide-react';
-import { writeWorkoutToGoogleFit } from '../services/googleFitService';
 
 export default function DashboardPage() {
   const { data: userData, isLoading, isError } = useUserProfile();
@@ -18,9 +18,20 @@ export default function DashboardPage() {
   const [expandedDay, setExpandedDay] = useState(null);
   const [expandedExercise, setExpandedExercise] = useState(null);
   
+  // Local plan state to prevent refetch overlap, latency, and cursor resets
+  const [localPlan, setLocalPlan] = useState(null);
+
   // Timer state
   const [showTimer, setShowTimer] = useState(false);
   const [timerKey, setTimerKey] = useState(0); // Used to force reset the timer
+
+  // Sync with TanStack Query data once loaded
+  useEffect(() => {
+    if (userData?.plan) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLocalPlan(userData.plan);
+    }
+  }, [userData?.plan]);
 
   if (isLoading) {
     return (
@@ -38,8 +49,9 @@ export default function DashboardPage() {
     );
   }
 
-  const { profile, macros, plan } = userData;
-  const currentWeekData = plan?.[currentWeekView - 1];
+  const { profile, plan } = userData;
+  const planToUse = localPlan || plan;
+  const currentWeekData = planToUse?.[currentWeekView - 1];
   const firstName = profile?.name?.split(' ')[0] || 'Titán';
 
   // Helper to ensure modern structure (for legacy plans)
@@ -58,10 +70,10 @@ export default function DashboardPage() {
 
   // Helper to get previous week performance
   const getPreviousPerformance = (exerciseName) => {
-    if (!plan || currentWeekView <= 1) return null;
+    if (!planToUse || currentWeekView <= 1) return null;
     
     for (let w = currentWeekView - 2; w >= 0; w--) {
-      const week = plan[w];
+      const week = planToUse[w];
       for (const day of week.days) {
         if (day.isRest || !day.exercises) continue;
         const ex = day.exercises.find(e => e.name === exerciseName);
@@ -80,17 +92,24 @@ export default function DashboardPage() {
 
   const handleSetChange = (dayIndex, exerciseIndex, setIndex, field, value) => {
     if (!currentWeekData) return;
-    const newPlan = JSON.parse(JSON.stringify(plan));
+    const newPlan = JSON.parse(JSON.stringify(planToUse));
     const exercise = ensureModernStructure(newPlan[currentWeekView - 1].days[dayIndex].exercises[exerciseIndex]);
     
     exercise.sets[setIndex][field] = value;
     
-    updateUser.mutate({ plan: newPlan });
+    // Update local state instantly for a smooth typing experience
+    setLocalPlan(newPlan);
+  };
+
+  const handleSetBlur = () => {
+    if (localPlan) {
+      updateUser.mutate({ plan: localPlan });
+    }
   };
 
   const handleAddSet = (dayIndex, exerciseIndex) => {
     if (!currentWeekData) return;
-    const newPlan = JSON.parse(JSON.stringify(plan));
+    const newPlan = JSON.parse(JSON.stringify(planToUse));
     const exercise = ensureModernStructure(newPlan[currentWeekView - 1].days[dayIndex].exercises[exerciseIndex]);
     
     exercise.sets.push({
@@ -102,25 +121,22 @@ export default function DashboardPage() {
     exercise.targetSets = exercise.sets.length;
     exercise.completed = exercise.sets.every(s => s.completed);
 
+    setLocalPlan(newPlan);
     updateUser.mutate({ plan: newPlan });
   };
 
-  const handleToggleSet = async (dayIndex, exerciseIndex, setIndex) => {
+  const handleToggleSet = (dayIndex, exerciseIndex, setIndex) => {
     if (!currentWeekData) return;
-    const newPlan = JSON.parse(JSON.stringify(plan));
+    const newPlan = JSON.parse(JSON.stringify(planToUse));
     const exercise = ensureModernStructure(newPlan[currentWeekView - 1].days[dayIndex].exercises[exerciseIndex]);
     
     const currentSet = exercise.sets[setIndex];
     currentSet.completed = !currentSet.completed;
 
     // Check if exercise is fully completed now
-    const wasCompleted = exercise.completed;
     exercise.completed = exercise.sets.every(s => s.completed);
 
-    if (!wasCompleted && exercise.completed) {
-      await writeWorkoutToGoogleFit(exercise.name, 300); // 5 mins per exercise
-    }
-
+    setLocalPlan(newPlan);
     updateUser.mutate({ plan: newPlan });
 
     // Trigger Rest Timer if the set was just marked as completed (and not un-marked)
@@ -322,6 +338,7 @@ export default function DashboardPage() {
                                           placeholder={prevPerf ? prevPerf.weight : '0.0'}
                                           value={set.weight}
                                           onChange={(e) => handleSetChange(dayIndex, exIndex, setIndex, 'weight', e.target.value)}
+                                          onBlur={handleSetBlur}
                                           disabled={set.completed}
                                           className="w-full bg-transparent border-b border-gray-700 focus:border-blue-500 outline-none text-white font-mono text-center pb-1 disabled:opacity-50"
                                         />
@@ -331,6 +348,7 @@ export default function DashboardPage() {
                                           placeholder={prevPerf ? prevPerf.reps : '0'}
                                           value={set.reps}
                                           onChange={(e) => handleSetChange(dayIndex, exIndex, setIndex, 'reps', e.target.value)}
+                                          onBlur={handleSetBlur}
                                           disabled={set.completed}
                                           className="w-full bg-transparent border-b border-gray-700 focus:border-blue-500 outline-none text-white font-mono text-center pb-1 disabled:opacity-50"
                                         />
