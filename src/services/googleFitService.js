@@ -69,8 +69,9 @@ export function initGoogleFitClient() {
 
 /**
  * Retrieves a valid access token, refreshing if necessary.
+ * @param {boolean} interactive - If true, triggers the Google login popup if token is missing/expired.
  */
-export async function getValidToken() {
+export async function getValidToken(interactive = true) {
     // 1. Check in-memory or local storage
     let token = accessToken || localStorage.getItem('google_access_token');
     const expiry = localStorage.getItem('google_token_expiry');
@@ -78,6 +79,11 @@ export async function getValidToken() {
     // 2. If valid, return it
     if (token && expiry && Date.now() < Number(expiry) - 60000) { // Refresh 1 min before expiry
         return token;
+    }
+
+    // If not interactive, we shouldn't pop up the auth window automatically
+    if (!interactive) {
+        throw new Error("silent_auth_required");
     }
 
     // 3. If expired or missing, request a new one
@@ -430,9 +436,9 @@ export async function writeWorkoutToGoogleFit(activityName, durationSeconds, tim
     }
 }
 
-export async function fetchGoogleFitData(startTime, endTime) {
+export async function fetchGoogleFitData(startTime, endTime, interactive = false) {
     try {
-        const token = await getValidToken();
+        const token = await getValidToken(interactive);
 
         const response = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate', {
             method: 'POST',
@@ -492,9 +498,9 @@ export async function fetchGoogleFitData(startTime, endTime) {
  * Fetches nutrition data from Google Fit for a given time range.
  * Returns total calories and macros consumed.
  */
-export async function fetchNutritionData(startTime, endTime) {
+export async function fetchNutritionData(startTime, endTime, interactive = false) {
     try {
-        const token = await getValidToken();
+        const token = await getValidToken(interactive);
 
         const response = await fetch('https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate', {
             method: 'POST',

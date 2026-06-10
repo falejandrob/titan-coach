@@ -6,7 +6,7 @@ import { RestTimer } from '../components/ui/RestTimer';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Zap, Flame, Utensils, Calendar, 
-  ChevronLeft, ChevronRight, Dumbbell, CheckCircle, Circle, History
+  ChevronLeft, ChevronRight, Dumbbell, CheckCircle, Circle, History, Plus
 } from 'lucide-react';
 import { writeWorkoutToGoogleFit } from '../services/googleFitService';
 
@@ -85,6 +85,23 @@ export default function DashboardPage() {
     
     exercise.sets[setIndex][field] = value;
     
+    updateUser.mutate({ plan: newPlan });
+  };
+
+  const handleAddSet = (dayIndex, exerciseIndex) => {
+    if (!currentWeekData) return;
+    const newPlan = JSON.parse(JSON.stringify(plan));
+    const exercise = ensureModernStructure(newPlan[currentWeekView - 1].days[dayIndex].exercises[exerciseIndex]);
+    
+    exercise.sets.push({
+      weight: '',
+      reps: '',
+      completed: false
+    });
+    
+    exercise.targetSets = exercise.sets.length;
+    exercise.completed = exercise.sets.every(s => s.completed);
+
     updateUser.mutate({ plan: newPlan });
   };
 
@@ -330,6 +347,13 @@ export default function DashboardPage() {
                                         </button>
                                       </div>
                                     ))}
+                                    
+                                    <button 
+                                      onClick={() => handleAddSet(dayIndex, exIndex)}
+                                      className="w-full mt-2 py-2 flex items-center justify-center gap-2 text-sm font-bold text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-colors border border-dashed border-white/20"
+                                    >
+                                      <Plus size={16} /> Añadir Serie Adicional
+                                    </button>
                                   </div>
                                 </motion.div>
                               )}
