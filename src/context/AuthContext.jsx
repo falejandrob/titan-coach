@@ -6,8 +6,7 @@ import {
   signOut,
   onAuthStateChanged
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-
+import { userRepository } from '../services/firestore/userRepository';
 const AuthContext = createContext();
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -56,8 +55,8 @@ export function AuthProvider({ children }) {
 
         if (user) {
           // Verificar si el usuario ya tiene un plan
-          const userDoc = await getDoc(doc(db, 'users', user.uid));
-          if (userDoc.exists() && userDoc.data().hasPlan) {
+          const userProfile = await userRepository.getUserProfile(user.uid);
+          if (userProfile && userProfile.hasPlan) {
             setHasPlan(true);
           } else {
             setHasPlan(false);

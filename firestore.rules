@@ -11,26 +11,44 @@ service cloud.firestore {
     // Permite lectura/escritura si el documento pertenece al usuario (por ID o campo userId)
     
     match /nutrition/{docId} {
-      allow read, write: if request.auth != null && (
+      // Lectura: el doc debe pertenecer al usuario (por ID del doc o campo userId)
+      allow read: if request.auth != null && (
         docId.matches(request.auth.uid + '_.*') || 
-        resource.data.userId == request.auth.uid || 
-        request.resource.data.userId == request.auth.uid
+        resource.data.userId == request.auth.uid
+      );
+      // Creación: el campo userId del nuevo doc debe ser el del usuario autenticado
+      allow create: if request.auth != null && 
+        request.resource.data.userId == request.auth.uid;
+      // Actualización/borrado: el doc existente debe pertenecer al usuario
+      allow update, delete: if request.auth != null && (
+        docId.matches(request.auth.uid + '_.*') || 
+        resource.data.userId == request.auth.uid
       );
     }
 
     match /activity/{docId} {
-      allow read, write: if request.auth != null && (
+      allow read: if request.auth != null && (
         docId.matches(request.auth.uid + '_.*') || 
-        resource.data.userId == request.auth.uid || 
-        request.resource.data.userId == request.auth.uid
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if request.auth != null && 
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if request.auth != null && (
+        docId.matches(request.auth.uid + '_.*') || 
+        resource.data.userId == request.auth.uid
       );
     }
 
     match /weight_history/{docId} {
-      allow read, write: if request.auth != null && (
+      allow read: if request.auth != null && (
         docId.matches(request.auth.uid + '_.*') || 
-        resource.data.userId == request.auth.uid || 
-        request.resource.data.userId == request.auth.uid
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if request.auth != null && 
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if request.auth != null && (
+        docId.matches(request.auth.uid + '_.*') || 
+        resource.data.userId == request.auth.uid
       );
     }
   }

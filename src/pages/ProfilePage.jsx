@@ -2,8 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNutrition } from '../hooks/useNutrition';
 import { useGoogleFit } from '../hooks/useGoogleFit';
-import { db } from '../services/firebase';
-import { doc, getDoc, updateDoc, deleteField, setDoc, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
+import { useUserProfile, useUpdateUser } from '../store/queries/userQueries';
+import { 
+  useDailyActivity, 
+  useSaveActivity, 
+  useSaveWeightHistory, 
+  useResetPlan, 
+  useResetOnboarding 
+} from '../store/queries/activityQueries';
 import {
   User, Settings, LogOut, RefreshCw, MapPin, Target,
   Scale, Ruler, Calendar, Activity, Home, Flame,
@@ -20,72 +26,44 @@ export default function ProfilePage() {
   const { hydrationGlasses, updateHydration } = useNutrition();
   const { steps: googleSteps } = useGoogleFit();
 
-  const [userData, setUserData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // Queries & Mutations
+  const { data: userData, isLoading: userLoading } = useUserProfile();
+  const updateUser = useUpdateUser();
+  
+  const todayStr = new Date().toISOString().split('T')[0];
+  const { data: dailyActivityData, isLoading: activityLoading } = useDailyActivity(todayStr);
+  const saveActivity = useSaveActivity();
+  const saveWeightHistory = useSaveWeightHistory();
+  const resetPlan = useResetPlan();
+  const resetOnboarding = useResetOnboarding();
+
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({});
   const [showResetModal, setShowResetModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
-  const [dailySteps, setDailySteps] = useState(0);
 
-  // Steps persistence
-  const saveSteps = useCallback(async (newSteps) => {
-    if (!currentUser) return;
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const stepsRef = doc(db, 'activity', `${currentUser.uid}_${today}`);
-      await setDoc(stepsRef, {
-        userId: currentUser.uid,
-        date: today,
-        steps: newSteps,
-        lastUpdated: new Date().toISOString()
-      }, { merge: true });
-    } catch (error) {
-      console.error("Error saving steps:", error);
+  // Sync formData when userData loads
+  useEffect(() => {
+    if (userData?.profile && !isEditing) {
+      setFormData(userData.profile);
     }
-  }, [currentUser]);
+  }, [userData, isEditing]);
+
+  const dailySteps = dailyActivityData?.steps || 0;
 
   // Sync Google Fit Steps
   useEffect(() => {
-    if (googleSteps > dailySteps) {
-      setDailySteps(googleSteps);
-      saveSteps(googleSteps);
+    if (googleSteps > dailySteps && currentUser) {
+      saveActivity.mutate({ dateStr: todayStr, data: { steps: googleSteps } });
     }
-  }, [googleSteps, dailySteps, saveSteps]);
-
-  // Fetch data
-  useEffect(() => {
-    async function fetchProfile() {
-      if (currentUser) {
-        const docRef = doc(db, 'users', currentUser.uid);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          setUserData(data);
-          setFormData(data.profile || {});
-        }
-
-        // Fetch today's steps
-        const today = new Date().toISOString().split('T')[0];
-        const stepsRef = doc(db, 'activity', `${currentUser.uid}_${today}`);
-        const stepsSnap = await getDoc(stepsRef);
-        if (stepsSnap.exists()) {
-          setDailySteps(stepsSnap.data().steps || 0);
-        } else {
-          setDailySteps(0);
-        }
-      }
-      setLoading(false);
-    }
-    fetchProfile();
-  }, [currentUser]);
+  }, [googleSteps, dailySteps, saveActivity, todayStr, currentUser]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     // Validate inputs
     if (!formData.weight || !formData.height || !formData.age) {
       alert('Por favor completa todos los campos requeridos');
@@ -107,116 +85,62 @@ export default function ProfilePage() {
       return;
     }
 
-    try {
-      const docRef = doc(db, 'users', currentUser.uid);
+    const newProfile = {
+      ...userData?.profile,
+      ...formData,
+      weight: Number(formData.weight),
+      height: Number(formData.height),
+      age: Number(formData.age)
+    };
 
-      // Recalcular macros con los nuevos datos
-      const newProfile = {
-        ...userData.profile,
-        ...formData,
-        weight: Number(formData.weight),
-        height: Number(formData.height),
-        age: Number(formData.age)
-      };
+    const newMacros = calculateMacros(newProfile);
 
-      const newMacros = calculateMacros(newProfile);
-
-      await updateDoc(docRef, {
-        profile: newProfile,
-        macros: newMacros
-      });
-
-      // Save weight history
-      // Use timestamp with random suffix to prevent collisions
-      const timestamp = new Date().toISOString();
-      const randomSuffix = Math.random().toString(36).substr(2, 9);
-      const weightRef = doc(db, 'weight_history', `${currentUser.uid}_${Date.now()}_${randomSuffix}`);
-      await setDoc(weightRef, {
-        userId: currentUser.uid,
-        date: timestamp, // Use full ISO string for precise sorting
-        weight: Number(formData.weight),
-        timestamp: timestamp
-      });
-
-      setUserData({ ...userData, profile: newProfile, macros: newMacros });
-      setIsEditing(false);
-      alert('Perfil y macros actualizados correctamente');
-    } catch (error) {
-      console.error("Error updating profile:", error);
-      alert('Error al actualizar el perfil');
-    }
+    // Update user profile and macros
+    updateUser.mutate({
+      profile: newProfile,
+      macros: newMacros
+    }, {
+      onSuccess: () => {
+        setIsEditing(false);
+        // Save weight history
+        saveWeightHistory.mutate({ weight: Number(formData.weight) });
+        alert('Perfil y macros actualizados correctamente');
+      },
+      onError: () => {
+        alert('Error al actualizar el perfil');
+      }
+    });
   };
 
   const handleUpdateSteps = () => {
     const newSteps = dailySteps + 100;
-    setDailySteps(newSteps);
-    saveSteps(newSteps);
+    saveActivity.mutate({ dateStr: todayStr, data: { steps: newSteps } });
   };
 
-  // Helper to delete all documents in a collection for current user
-  const deleteUserCollectionDocs = async (collectionName) => {
-    const q = query(
-      collection(db, collectionName),
-      where('userId', '==', currentUser.uid)
-    );
-    const snapshot = await getDocs(q);
-    const deletePromises = snapshot.docs.map(docSnap => deleteDoc(docSnap.ref));
-    await Promise.all(deletePromises);
+  const handleResetPlan = () => {
+    resetPlan.mutate(undefined, {
+      onSuccess: () => {
+        setHasPlan(false);
+        setShowResetModal(false);
+        navigate('/onboarding');
+      },
+      onError: () => {
+        alert("Hubo un error al reiniciar el plan.");
+      }
+    });
   };
 
-  const handleResetPlan = async () => {
-    try {
-      const docRef = doc(db, 'users', currentUser.uid);
-      // Eliminamos los campos relacionados con el plan
-      await updateDoc(docRef, {
-        plan: deleteField(),
-        macros: deleteField(),
-        hasPlan: false,
-        startDate: deleteField(),
-        currentWeek: 1,
-        currentDay: 1
-      });
-
-      // Actualizamos el estado local y redirigimos
-      setHasPlan(false);
-      setShowResetModal(false);
-      navigate('/onboarding');
-    } catch (error) {
-      console.error("Error resetting plan:", error);
-      alert("Hubo un error al reiniciar el plan.");
-    }
-  };
-
-  const handleResetOnboarding = async () => {
-    try {
-      const docRef = doc(db, 'users', currentUser.uid);
-      
-      // Borrar datos del usuario principal
-      await updateDoc(docRef, {
-        plan: deleteField(),
-        profile: deleteField(),
-        macros: deleteField(),
-        hasPlan: false,
-        startDate: deleteField(),
-        currentWeek: 1,
-        currentDay: 1
-      });
-
-      // Borrar todos los registros de nutrición del usuario
-      await deleteUserCollectionDocs('nutrition');
-      
-      // Borrar todos los registros de actividad del usuario
-      await deleteUserCollectionDocs('activity');
-
-      // Limpiar estado local
-      setDailySteps(0);
-      setHasPlan(false);
-      setShowOnboardingModal(false);
-      navigate('/onboarding');
-    } catch (error) {
-      console.error("Error resetting onboarding:", error);
-      alert("Hubo un error al reiniciar el onboarding.");
-    }
+  const handleResetOnboarding = () => {
+    resetOnboarding.mutate(undefined, {
+      onSuccess: () => {
+        setHasPlan(false);
+        setShowOnboardingModal(false);
+        navigate('/onboarding');
+      },
+      onError: () => {
+        alert("Hubo un error al reiniciar el onboarding.");
+      }
+    });
   };
 
   // Calculate weekly progress
@@ -264,7 +188,7 @@ export default function ProfilePage() {
 
   const [currentTip] = useState(() => dailyTips[Math.floor(Math.random() * dailyTips.length)]);
 
-  if (loading) return <div className="text-center text-white mt-20">Cargando perfil...</div>;
+  if (userLoading || activityLoading) return <div className="text-center text-white mt-20">Cargando perfil...</div>;
 
   const weeklyProgress = calculateWeeklyProgress();
   const progressData = [

@@ -4,6 +4,7 @@ import { BentoCard } from '../components/ui/BentoCard';
 import { Button } from '../components/ui/Button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNutrition } from '../hooks/useNutrition';
+import { useAuth } from '../context/AuthContext';
 import {
   Camera, X, Trash2, Flame, Droplets,
   Heart, Utensils, Plus, Check, AlertTriangle, ArrowRight, Dumbbell, Calendar
@@ -17,6 +18,7 @@ const generateFoodId = () => `food_${Date.now()}_${Math.random().toString(36).su
 
 export default function NutritionPage() {
   const { data: userData, isLoading } = useUserProfile();
+  const { currentUser } = useAuth();
   const [viewMode, setViewMode] = useState('daily');
   const [selectedDate, setSelectedDate] = useState(new Date());
 
@@ -132,9 +134,13 @@ export default function NutritionPage() {
       });
 
       const base64Image = await resizeImage(file);
+      const idToken = currentUser ? await currentUser.getIdToken() : '';
       const response = await fetch('/api/analyze-food', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}`,
+        },
         body: JSON.stringify({ imageBase64: base64Image }),
       });
 

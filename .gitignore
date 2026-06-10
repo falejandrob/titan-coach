@@ -12,6 +12,16 @@ dist
 dist-ssr
 *.local
 
+# Environment variables (SECRETS - never commit)
+.env
+.env.local
+.env.*.local
+
+# Build artifacts
+build_log.txt
+vite_log*.txt
+vite_out.txt
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
