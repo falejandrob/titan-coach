@@ -1,7 +1,44 @@
-import { doc, setDoc, updateDoc, deleteField, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteField, collection, query, where, getDocs, deleteDoc, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 
 export const activityRepository = {
+  saveActiveWorkout: async (userId, workout) => {
+    if (!userId) throw new Error("Missing userId");
+    const docRef = doc(db, 'users', userId);
+    await updateDoc(docRef, { activeWorkout: workout });
+    return workout;
+  },
+
+  completeWorkout: async (userId, workout) => {
+    if (!userId) throw new Error("Missing userId");
+    
+    // 1. Add to workouts_history
+    const randomSuffix = Math.random().toString(36).substr(2, 9);
+    const historyRef = doc(db, 'workouts_history', `${userId}_${Date.now()}_${randomSuffix}`);
+    const payload = {
+      ...workout,
+      userId,
+      timestamp: new Date().toISOString()
+    };
+    await setDoc(historyRef, payload);
+
+    // 2. Clear activeWorkout from user profile
+    const userRef = doc(db, 'users', userId);
+    await updateDoc(userRef, { activeWorkout: null });
+
+    return payload;
+  },
+
+  getWorkoutHistory: async (userId) => {
+    if (!userId) throw new Error("Missing userId");
+    const q = query(
+      collection(db, 'workouts_history'),
+      where('userId', '==', userId),
+      orderBy('timestamp', 'desc')
+    );
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(docSnap => docSnap.data());
+  },
   saveWeightHistory: async (userId, weight) => {
     if (!userId) throw new Error("Missing userId");
     const timestamp = new Date().toISOString();
