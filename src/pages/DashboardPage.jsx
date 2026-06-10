@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars */
 import React, { useState, useEffect } from 'react';
-import { useUserProfile } from '../store/queries/userQueries';
+import { useUserProfile, useUpdateUser } from '../store/queries/userQueries';
 import { 
   useSaveActiveWorkout, 
   useCompleteWorkout, 
@@ -9,10 +9,13 @@ import {
 import { BentoCard } from '../components/ui/BentoCard';
 import { Button } from '../components/ui/Button';
 import { RestTimer } from '../components/ui/RestTimer';
+import { WorkoutCalendar } from '../components/ui/WorkoutCalendar';
+import { STRENGTH_PROGRAM } from '../data/workoutPrograms';
+import { prefillExerciseSets } from '../features/workout/workoutHelpers';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Zap, Flame, Calendar, Dumbbell, CheckCircle, 
-  History, Plus, Trash2, ArrowRight, X, Sparkles, ChevronRight, ChevronDown
+  Zap, Flame, Dumbbell, CheckCircle, Trophy, Award, Sparkles,
+  History, Plus, Trash2, ArrowRight, X, ChevronRight, ChevronDown
 } from 'lucide-react';
 
 const FITNESS_PARK_MACHINES = {
@@ -88,6 +91,7 @@ const DEFAULT_SPLITS = {
 
 export default function DashboardPage() {
   const { data: userData, isLoading: userLoading, isError } = useUserProfile();
+  const updateUser = useUpdateUser();
   const saveWorkout = useSaveActiveWorkout();
   const completeWorkout = useCompleteWorkout();
   const { data: historyData, isLoading: historyLoading } = useWorkoutHistory();
@@ -101,9 +105,6 @@ export default function DashboardPage() {
   const [customExerciseName, setCustomExerciseName] = useState('');
   const [customWorkoutName, setCustomWorkoutName] = useState('');
   const [showCustomWorkoutForm, setShowCustomWorkoutForm] = useState(false);
-
-  // Expandable History States
-  const [expandedHistoryIndex, setExpandedHistoryIndex] = useState(null);
 
   // Timer states
   const [showTimer, setShowTimer] = useState(false);
@@ -135,7 +136,7 @@ export default function DashboardPage() {
     );
   }
 
-  const { profile } = userData;
+  const { profile, activeProgram } = userData;
   const firstName = profile?.name?.split(' ')[0] || 'Titán';
 
   // Helper to ensure structure
@@ -176,11 +177,7 @@ export default function DashboardPage() {
     const split = DEFAULT_SPLITS[splitKey];
     const exercises = split.exercises.map(ex => ({
       name: ex.name,
-      sets: Array.from({ length: ex.sets }, () => ({
-        weight: '',
-        reps: '',
-        completed: false
-      }))
+      sets: prefillExerciseSets(ex.name, ex.sets, historyData)
     }));
 
     const workout = {
@@ -286,11 +283,7 @@ export default function DashboardPage() {
 
     newWorkout.exercises.push({
       name,
-      sets: [
-        { weight: '', reps: '', completed: false },
-        { weight: '', reps: '', completed: false },
-        { weight: '', reps: '', completed: false }
-      ]
+      sets: prefillExerciseSets(name, 3, historyData)
     });
 
     setLocalWorkout(newWorkout);
@@ -320,24 +313,95 @@ export default function DashboardPage() {
     completeWorkout.mutate(localWorkout, {
       onSuccess: () => {
         alert('¡Entrenamiento registrado con éxito, Titán! 💪');
+
+        // Check if this was a program workout to advance the progress
+        if (localWorkout.isProgramWorkout && activeProgram) {
+          let nextDay = activeProgram.day + 1;
+          let nextWeek = activeProgram.week;
+          let isFinished = false;
+
+          if (nextDay > STRENGTH_PROGRAM.daysPerWeek) {
+            nextDay = 1;
+            nextWeek += 1;
+          }
+
+          if (nextWeek > STRENGTH_PROGRAM.totalWeeks) {
+            isFinished = true;
+          }
+
+          if (isFinished) {
+            alert('¡FELICIDADES TITÁN! Has completado con éxito las 10 semanas de la Rutina de Fuerza Push/Pull. ¡Increíble logro deportivo! 🎉🏆');
+            updateUser.mutate({ activeProgram: null });
+          } else {
+            updateUser.mutate({
+              activeProgram: {
+                ...activeProgram,
+                week: nextWeek,
+                day: nextDay
+              }
+            });
+          }
+        }
       }
     });
   };
 
-  // Cancel workout session without saving
+  // Cancel workout session without saving (FIXED)
   const handleCancelWorkout = () => {
     if (!window.confirm('¿Seguro que deseas borrar este entrenamiento activo? Perderás todo el progreso de hoy.')) return;
-    completeWorkout.mutate(localWorkout, {
+    saveWorkout.mutate(null, {
       onSuccess: () => {
-        // We call completeWorkout but since we want to cancel, we might want to delete it.
-        // For simplicity, canceling just clears activeWorkout without saving the history.
-        // Actually, activityRepository.completeWorkout always saves. We can implement a cancel
-        // function or just pass an flag, or we can just update Firestore activeWorkout to null directly.
-        // Let's implement activeWorkout clear direct call via saveWorkout mutation.
-        saveWorkout.mutate(null);
+        alert('Entrenamiento activo cancelado y eliminado.');
       }
     });
   };
+
+  // Start 10-week strength program
+  const handleStartProgram = () => {
+    if (!window.confirm('¿Deseas iniciar el Plan de Fuerza Push/Pull de 10 Semanas?')) return;
+    updateUser.mutate({
+      activeProgram: {
+        id: STRENGTH_PROGRAM.id,
+        name: STRENGTH_PROGRAM.name,
+        week: 1,
+        day: 1
+      }
+    });
+  };
+
+  // Abandon active program
+  const handleAbandonProgram = () => {
+    if (!window.confirm('¿Seguro que deseas abandonar tu plan actual de 10 semanas? Perderás tu progreso en el plan actual.')) return;
+    updateUser.mutate({ activeProgram: null });
+  };
+
+  // Launch a workout from the active 10-week program
+  const handleLaunchProgramWorkout = () => {
+    if (!activeProgram) return;
+    const workoutConfig = STRENGTH_PROGRAM.workouts[activeProgram.day];
+    if (!workoutConfig) return;
+
+    const exercises = workoutConfig.exercises.map(ex => ({
+      name: ex.name,
+      sets: prefillExerciseSets(ex.name, ex.sets, historyData)
+    }));
+
+    const workout = {
+      name: `S${activeProgram.week}D${activeProgram.day} - ${workoutConfig.name}`,
+      date: new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }),
+      exercises,
+      isProgramWorkout: true,
+      programId: activeProgram.id,
+      programWeek: activeProgram.week,
+      programDay: activeProgram.day
+    };
+
+    saveWorkout.mutate(workout);
+  };
+
+  // Progress math
+  const programWorkoutCount = activeProgram ? ((activeProgram.week - 1) * 4 + (activeProgram.day - 1)) : 0;
+  const progressPercent = Math.round((programWorkoutCount / 40) * 100);
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6 animate-fadeIn">
@@ -359,7 +423,7 @@ export default function DashboardPage() {
               <Button variant="danger" onClick={handleCancelWorkout}>
                 Cancelar
               </Button>
-              <Button onClick={handleFinishWorkout} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+              <Button onClick={handleFinishWorkout} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
                 Finalizar Entrenamiento
               </Button>
             </div>
@@ -370,7 +434,7 @@ export default function DashboardPage() {
       {/* RENDER CASE 1: Active Workout Mode */}
       {localWorkout ? (
         <div className="space-y-6">
-          <BentoCard className="p-0 overflow-hidden">
+          <BentoCard className="p-0 overflow-hidden" hover={false}>
             <div className="p-6 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">
               <div>
                 <h2 className="text-xl font-bold flex items-center gap-2">
@@ -383,7 +447,7 @@ export default function DashboardPage() {
                 variant="secondary" 
                 size="sm"
                 onClick={() => setShowAddExerciseModal(true)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2 cursor-pointer"
               >
                 <Plus size={16} /> Añadir Ejercicio
               </Button>
@@ -392,7 +456,7 @@ export default function DashboardPage() {
             <div className="p-4 md:p-6 space-y-6 bg-black/40">
               {localWorkout.exercises.length === 0 ? (
                 <div className="text-center py-12 text-gray-500">
-                  <Sparkles className="mx-auto mb-3 text-blue-500/50 w-10 h-10" />
+                  <Sparkles className="mx-auto mb-3 text-blue-500/50 w-10 h-10 animate-pulse" />
                   <p className="font-bold">No hay ejercicios en este entrenamiento.</p>
                   <p className="text-sm mt-1">Usa "Añadir Ejercicio" para cargar una máquina del Fitness Park.</p>
                 </div>
@@ -417,7 +481,7 @@ export default function DashboardPage() {
                         <button 
                           onClick={() => handleDeleteExercise(exIndex)}
                           title="Eliminar ejercicio de la sesión"
-                          className="p-2 text-gray-500 hover:text-red-400 transition hover:bg-white/5 rounded-lg"
+                          className="p-2 text-gray-500 hover:text-red-400 transition hover:bg-white/5 rounded-lg cursor-pointer"
                         >
                           <Trash2 size={18} />
                         </button>
@@ -467,7 +531,7 @@ export default function DashboardPage() {
 
                             <button
                               onClick={() => handleToggleSet(exIndex, setIndex)}
-                              className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all ${
+                              className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
                                 set.completed 
                                   ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20' 
                                   : 'bg-white/10 text-gray-400 hover:bg-white/20 hover:text-white'
@@ -480,7 +544,7 @@ export default function DashboardPage() {
                         
                         <button 
                           onClick={() => handleAddSet(exIndex)}
-                          className="w-full mt-2 py-2 flex items-center justify-center gap-2 text-sm font-bold text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-colors border border-dashed border-white/20"
+                          className="w-full mt-2 py-2 flex items-center justify-center gap-2 text-sm font-bold text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-colors border border-dashed border-white/20 cursor-pointer"
                         >
                           <Plus size={16} /> Añadir Serie
                         </button>
@@ -494,148 +558,177 @@ export default function DashboardPage() {
         </div>
       ) : (
         /* RENDER CASE 2: Select/Launch Workout Mode */
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-6">
           
-          {/* Workout split choices */}
-          <div className="lg:col-span-2 space-y-6">
-            <BentoCard>
-              <h2 className="text-2xl font-black text-white mb-6 flex items-center gap-2">
-                <Dumbbell className="text-blue-500" />
-                Iniciar Rutina del Día
-              </h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <button 
-                  onClick={() => handleLaunchSplit('push')}
-                  className="p-6 bg-gradient-to-br from-blue-900/20 to-black hover:from-blue-900/30 border border-white/10 hover:border-blue-500/50 rounded-2xl text-left transition-all group"
-                >
-                  <Flame className="text-orange-400 mb-4 group-hover:scale-110 transition-transform" size={28} />
-                  <p className="font-bold text-lg text-white">Push</p>
-                  <p className="text-xs text-gray-400 mt-1">Pecho, Hombros y Tríceps</p>
-                  <p className="text-[10px] text-blue-400 font-mono mt-3 flex items-center gap-1">
-                    Cargar 5 máquinas <ArrowRight size={10} />
-                  </p>
-                </button>
-
-                <button 
-                  onClick={() => handleLaunchSplit('pull')}
-                  className="p-6 bg-gradient-to-br from-purple-900/20 to-black hover:from-purple-900/30 border border-white/10 hover:border-purple-500/50 rounded-2xl text-left transition-all group"
-                >
-                  <Dumbbell className="text-purple-400 mb-4 group-hover:scale-110 transition-transform" size={28} />
-                  <p className="font-bold text-lg text-white">Pull</p>
-                  <p className="text-xs text-gray-400 mt-1">Espalda y Bíceps</p>
-                  <p className="text-[10px] text-purple-400 font-mono mt-3 flex items-center gap-1">
-                    Cargar 5 máquinas <ArrowRight size={10} />
-                  </p>
-                </button>
-
-                <button 
-                  onClick={() => handleLaunchSplit('legs')}
-                  className="p-6 bg-gradient-to-br from-emerald-900/20 to-black hover:from-emerald-900/30 border border-white/10 hover:border-emerald-500/50 rounded-2xl text-left transition-all group"
-                >
-                  <Zap className="text-emerald-400 mb-4 group-hover:scale-110 transition-transform" size={28} />
-                  <p className="font-bold text-lg text-white">Legs</p>
-                  <p className="text-xs text-gray-400 mt-1">Piernas y Core</p>
-                  <p className="text-[10px] text-emerald-400 font-mono mt-3 flex items-center gap-1">
-                    Cargar 5 máquinas <ArrowRight size={10} />
-                  </p>
-                </button>
-              </div>
-
-              <div className="mt-6 border-t border-white/5 pt-6">
-                {!showCustomWorkoutForm ? (
-                  <Button 
-                    variant="secondary" 
-                    className="w-full flex items-center justify-center gap-2 border border-dashed border-white/20"
-                    onClick={() => setShowCustomWorkoutForm(true)}
-                  >
-                    <Plus size={16} /> Crear Entrenamiento Libre
-                  </Button>
-                ) : (
-                  <form onSubmit={handleLaunchCustomWorkout} className="bg-white/[0.02] border border-white/5 rounded-2xl p-4 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-bold text-gray-300">Nuevo Entrenamiento Libre</p>
-                      <button 
-                        type="button" 
-                        onClick={() => setShowCustomWorkoutForm(false)} 
-                        className="text-gray-500 hover:text-white"
-                      >
-                        <X size={16} />
-                      </button>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            {/* COLUMN 1 & 2: Program Tracker (Bento Card) */}
+            <div className="lg:col-span-2 space-y-6">
+              {activeProgram ? (
+                <BentoCard className="border-blue-500/20 bg-gradient-to-br from-blue-950/10 via-black to-black">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 text-xs text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider mb-2">
+                        <Trophy size={12} />
+                        Plan Activo
+                      </span>
+                      <h2 className="text-2xl font-black text-white">{activeProgram.name}</h2>
+                      <p className="text-xs text-gray-400 mt-1">
+                        Rutina de fuerza progresiva estructurada en 10 semanas
+                      </p>
                     </div>
-                    <input 
-                      type="text" 
-                      placeholder="Ej. Torso, Full Body, Pecho y Bíceps..." 
-                      value={customWorkoutName}
-                      onChange={(e) => setCustomWorkoutName(e.target.value)}
-                      className="w-full bg-black/50 border border-white/10 rounded-xl p-3 text-white focus:border-blue-500 outline-none"
-                    />
-                    <Button type="submit" className="w-full">
-                      Empezar Entrenamiento Vacío
+                    <div className="flex items-center gap-2">
+                      <Button variant="danger" size="sm" onClick={handleAbandonProgram}>
+                        Abandonar Plan
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Progress Stats */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4">
+                      <p className="text-xs text-gray-500 uppercase font-bold">Semana</p>
+                      <p className="text-2xl font-mono font-black text-white mt-1">
+                        {activeProgram.week} <span className="text-xs text-gray-500">/ 10</span>
+                      </p>
+                    </div>
+                    <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4">
+                      <p className="text-xs text-gray-500 uppercase font-bold">Entrenamiento</p>
+                      <p className="text-2xl font-mono font-black text-white mt-1">
+                        Día {activeProgram.day} <span className="text-xs text-gray-500">/ 4</span>
+                      </p>
+                    </div>
+                    <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4">
+                      <p className="text-xs text-gray-500 uppercase font-bold">Completado</p>
+                      <p className="text-2xl font-mono font-black text-emerald-400 mt-1">
+                        {progressPercent}%
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden mb-6">
+                    <div className="bg-blue-500 h-full transition-all duration-500" style={{ width: `${progressPercent}%` }} />
+                  </div>
+
+                  {/* Next Session Box */}
+                  <div className="p-5 bg-white/[0.02] border border-white/5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs text-blue-400 font-bold uppercase tracking-wider">Siguiente sesión programada</p>
+                      <h3 className="text-lg font-bold text-white mt-1">
+                        {STRENGTH_PROGRAM.workouts[activeProgram.day]?.name || 'Entrenamiento'}
+                      </h3>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {STRENGTH_PROGRAM.workouts[activeProgram.day]?.description || ''}
+                      </p>
+                    </div>
+                    <Button onClick={handleLaunchProgramWorkout} className="bg-blue-600 hover:bg-blue-500 text-white font-bold flex items-center gap-2 px-6 py-3 rounded-xl cursor-pointer">
+                      Iniciar Día {activeProgram.day} <ArrowRight size={16} />
                     </Button>
-                  </form>
-                )}
-              </div>
-            </BentoCard>
-          </div>
-
-          {/* Workout History sidebar */}
-          <div className="space-y-6">
-            <BentoCard>
-              <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                <History className="text-blue-500" />
-                Historial Reciente
-              </h2>
-
-              {historyLoading ? (
-                <div className="text-center py-6 text-gray-500">Cargando historial...</div>
-              ) : !historyData || historyData.length === 0 ? (
-                <div className="text-center py-6 text-gray-500 text-sm">
-                  Aún no has registrado ningún entrenamiento. ¡Registra el de hoy!
-                </div>
+                  </div>
+                </BentoCard>
               ) : (
-                <div className="space-y-3">
-                  {historyData.slice(0, 5).map((workout, index) => {
-                    const isExpanded = expandedHistoryIndex === index;
-                    const dateObj = new Date(workout.timestamp);
-                    const formattedDate = dateObj.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-                    
-                    return (
-                      <div key={index} className="bg-white/[0.02] border border-white/5 rounded-xl overflow-hidden">
-                        <div 
-                          onClick={() => setExpandedHistoryIndex(isExpanded ? null : index)}
-                          className="p-3 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-colors"
-                        >
-                          <div>
-                            <p className="font-bold text-sm text-white">{workout.name}</p>
-                            <p className="text-[10px] text-gray-400 mt-0.5">{formattedDate}</p>
-                          </div>
-                          {isExpanded ? <ChevronDown size={16} className="text-gray-400" /> : <ChevronRight size={16} className="text-gray-400" />}
-                        </div>
-
-                        {isExpanded && (
-                          <div className="p-3 bg-black/40 border-t border-white/5 space-y-2 text-xs">
-                            {workout.exercises?.map((ex, exIdx) => {
-                              const bestSet = ex.sets?.filter(s => s.completed && s.weight && s.reps)
-                                .sort((a, b) => Number(b.weight) - Number(a.weight))[0];
-                              return (
-                                <div key={exIdx} className="flex justify-between text-gray-300">
-                                  <span>{ex.name}</span>
-                                  <span className="font-mono text-gray-400 font-semibold">
-                                    {bestSet ? `${bestSet.weight}kg × ${bestSet.reps}` : 'Sin datos'}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                <BentoCard className="bg-gradient-to-br from-gray-900/40 to-black border-white/5 hover:border-blue-500/20">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div className="space-y-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider">
+                        <Award size={12} />
+                        Plan de Fuerza
+                      </span>
+                      <h2 className="text-2xl font-black text-white">¿Listo para un plan estructurado?</h2>
+                      <p className="text-xs text-gray-400 max-w-xl">
+                        Comienza la **Rutina de Fuerza Push/Pull de 10 Semanas** con progresión de cargas. El sistema aplicará sobrecarga progresiva (+2.5kg) automáticamente cada vez que completes todas las series de un ejercicio.
+                      </p>
+                    </div>
+                    <Button onClick={handleStartProgram} className="bg-blue-600 hover:bg-blue-500 text-white font-bold shrink-0 cursor-pointer">
+                      Empezar Plan de 10 Semanas
+                    </Button>
+                  </div>
+                </BentoCard>
               )}
-            </BentoCard>
+            </div>
+
+            {/* COLUMN 3: Free Workout / Splits Launcher */}
+            <div className="space-y-6">
+              <BentoCard className="flex flex-col justify-between h-full">
+                <div>
+                  <h2 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+                    <Dumbbell className="text-blue-500" />
+                    Entrenamientos Libres
+                  </h2>
+                  <p className="text-xs text-gray-400 mb-6">
+                    Inicia un entrenamiento libre de los splits por defecto o define el tuyo propio.
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-2 mb-4">
+                    <button 
+                      onClick={() => handleLaunchSplit('push')}
+                      className="p-3 bg-white/[0.02] hover:bg-blue-900/10 border border-white/5 hover:border-blue-500/30 rounded-xl text-center transition cursor-pointer"
+                    >
+                      <Flame className="text-orange-400 mx-auto mb-1.5" size={20} />
+                      <p className="font-bold text-xs text-white">Push</p>
+                    </button>
+                    <button 
+                      onClick={() => handleLaunchSplit('pull')}
+                      className="p-3 bg-white/[0.02] hover:bg-purple-900/10 border border-white/5 hover:border-purple-500/30 rounded-xl text-center transition cursor-pointer"
+                    >
+                      <Dumbbell className="text-purple-400 mx-auto mb-1.5" size={20} />
+                      <p className="font-bold text-xs text-white">Pull</p>
+                    </button>
+                    <button 
+                      onClick={() => handleLaunchSplit('legs')}
+                      className="p-3 bg-white/[0.02] hover:bg-emerald-900/10 border border-white/5 hover:border-emerald-500/30 rounded-xl text-center transition cursor-pointer"
+                    >
+                      <Zap className="text-emerald-400 mx-auto mb-1.5" size={20} />
+                      <p className="font-bold text-xs text-white">Legs</p>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  {!showCustomWorkoutForm ? (
+                    <Button 
+                      variant="secondary" 
+                      className="w-full flex items-center justify-center gap-2 border border-dashed border-white/10 text-xs py-2.5 cursor-pointer"
+                      onClick={() => setShowCustomWorkoutForm(true)}
+                    >
+                      <Plus size={14} /> Crear Entrenamiento Libre
+                    </Button>
+                  ) : (
+                    <form onSubmit={handleLaunchCustomWorkout} className="bg-white/[0.02] border border-white/5 rounded-2xl p-3 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-bold text-gray-400">Nuevo Entrenamiento Libre</p>
+                        <button 
+                          type="button" 
+                          onClick={() => setShowCustomWorkoutForm(false)} 
+                          className="text-gray-500 hover:text-white cursor-pointer"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <input 
+                        type="text" 
+                        placeholder="Ej. Torso, Full Body, Pecho y Bíceps..." 
+                        value={customWorkoutName}
+                        onChange={(e) => setCustomWorkoutName(e.target.value)}
+                        className="w-full bg-black/50 border border-white/10 rounded-xl p-2.5 text-xs text-white focus:border-blue-500 outline-none"
+                      />
+                      <Button type="submit" className="w-full text-xs py-2 cursor-pointer">
+                        Empezar Entrenamiento
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              </BentoCard>
+            </div>
+
           </div>
+
+          {/* CALENDAR SECTION: Full-width bento calendar widget */}
+          <div className="pt-2">
+            <WorkoutCalendar historyData={historyData} />
+          </div>
+
         </div>
       )}
 
@@ -653,7 +746,7 @@ export default function DashboardPage() {
                   setCustomExerciseName('');
                   setShowAddExerciseModal(false);
                 }} 
-                className="text-gray-500 hover:text-white"
+                className="text-gray-500 hover:text-white cursor-pointer"
               >
                 <X size={20} />
               </button>
@@ -666,7 +759,7 @@ export default function DashboardPage() {
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
+                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                       selectedCategory === cat 
                         ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' 
                         : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white'
@@ -683,7 +776,7 @@ export default function DashboardPage() {
                   <button
                     key={machineName}
                     onClick={() => handleAddExercise(machineName)}
-                    className="p-3 text-left bg-white/[0.02] border border-white/5 hover:border-blue-500/40 rounded-xl text-xs font-bold text-gray-300 hover:text-white hover:bg-blue-900/10 transition-all"
+                    className="p-3 text-left bg-white/[0.02] border border-white/5 hover:border-blue-500/40 rounded-xl text-xs font-bold text-gray-300 hover:text-white hover:bg-blue-900/10 transition-all cursor-pointer"
                   >
                     {machineName}
                   </button>
@@ -704,7 +797,7 @@ export default function DashboardPage() {
                   <Button 
                     onClick={() => handleAddExercise(customExerciseName)}
                     disabled={!customExerciseName.trim()}
-                    className="flex items-center justify-center p-3 font-bold"
+                    className="flex items-center justify-center p-3 font-bold cursor-pointer"
                   >
                     <Plus size={20} />
                   </Button>
