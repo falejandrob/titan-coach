@@ -10,12 +10,12 @@ import { BentoCard } from '../components/ui/BentoCard';
 import { Button } from '../components/ui/Button';
 import { RestTimer } from '../components/ui/RestTimer';
 import { WorkoutCalendar } from '../components/ui/WorkoutCalendar';
-import { STRENGTH_PROGRAM } from '../data/workoutPrograms';
+import { WORKOUT_PROGRAMS } from '../data/workoutPrograms';
 import { prefillExerciseSets } from '../features/workout/workoutHelpers';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Zap, Flame, Dumbbell, CheckCircle, Trophy, Award, Sparkles,
-  History, Plus, Trash2, ArrowRight, X, ChevronRight, ChevronDown
+  History, Plus, Trash2, ArrowRight, X, ChevronRight, ChevronDown, Calendar
 } from 'lucide-react';
 
 const FITNESS_PARK_MACHINES = {
@@ -89,6 +89,16 @@ const DEFAULT_SPLITS = {
   }
 };
 
+const WEEKDAYS_CONFIG = [
+  { label: 'Lunes', value: 1 },
+  { label: 'Martes', value: 2 },
+  { label: 'Miércoles', value: 3 },
+  { label: 'Jueves', value: 4 },
+  { label: 'Viernes', value: 5 },
+  { label: 'Sábado', value: 6 },
+  { label: 'Domingo', value: 0 }
+];
+
 export default function DashboardPage() {
   const { data: userData, isLoading: userLoading, isError } = useUserProfile();
   const updateUser = useUpdateUser();
@@ -105,6 +115,10 @@ export default function DashboardPage() {
   const [customExerciseName, setCustomExerciseName] = useState('');
   const [customWorkoutName, setCustomWorkoutName] = useState('');
   const [showCustomWorkoutForm, setShowCustomWorkoutForm] = useState(false);
+
+  // Program scheduling setup modal
+  const [configuringProgram, setConfiguringProgram] = useState(null);
+  const [selectedTrainingDays, setSelectedTrainingDays] = useState([]);
 
   // Timer states
   const [showTimer, setShowTimer] = useState(false);
@@ -159,7 +173,6 @@ export default function DashboardPage() {
       if (ex && ex.sets) {
         const completedSets = ex.sets.filter(s => s.completed && s.weight && s.reps);
         if (completedSets.length > 0) {
-          // Get heaviest set
           const bestSet = [...completedSets].sort((a, b) => Number(b.weight) - Number(a.weight))[0];
           return {
             date: new Date(workout.timestamp).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
@@ -316,21 +329,25 @@ export default function DashboardPage() {
 
         // Check if this was a program workout to advance the progress
         if (localWorkout.isProgramWorkout && activeProgram) {
+          const programConfig = WORKOUT_PROGRAMS.find(p => p.id === activeProgram.id);
+          const daysPerWeek = programConfig ? programConfig.daysPerWeek : 4;
+          const totalWeeks = programConfig ? programConfig.totalWeeks : 10;
+
           let nextDay = activeProgram.day + 1;
           let nextWeek = activeProgram.week;
           let isFinished = false;
 
-          if (nextDay > STRENGTH_PROGRAM.daysPerWeek) {
+          if (nextDay > daysPerWeek) {
             nextDay = 1;
             nextWeek += 1;
           }
 
-          if (nextWeek > STRENGTH_PROGRAM.totalWeeks) {
+          if (nextWeek > totalWeeks) {
             isFinished = true;
           }
 
           if (isFinished) {
-            alert('¡FELICIDADES TITÁN! Has completado con éxito las 10 semanas de la Rutina de Fuerza Push/Pull. ¡Increíble logro deportivo! 🎉🏆');
+            alert(`¡FELICIDADES TITÁN! Has completado con éxito las ${totalWeeks} semanas de la rutina ${activeProgram.name}. ¡Increíble logro deportivo! 🎉🏆`);
             updateUser.mutate({ activeProgram: null });
           } else {
             updateUser.mutate({
@@ -346,7 +363,7 @@ export default function DashboardPage() {
     });
   };
 
-  // Cancel workout session without saving (FIXED)
+  // Cancel workout session without saving
   const handleCancelWorkout = () => {
     if (!window.confirm('¿Seguro que deseas borrar este entrenamiento activo? Perderás todo el progreso de hoy.')) return;
     saveWorkout.mutate(null, {
@@ -356,29 +373,62 @@ export default function DashboardPage() {
     });
   };
 
-  // Start 10-week strength program
-  const handleStartProgram = () => {
-    if (!window.confirm('¿Deseas iniciar el Plan de Fuerza Push/Pull de 10 Semanas?')) return;
+  // Start configuring a program's schedule
+  const handleStartConfiguringProgram = (program) => {
+    setConfiguringProgram(program);
+    setSelectedTrainingDays([]);
+  };
+
+  const handleToggleTrainingDay = (dayVal) => {
+    setSelectedTrainingDays(prev => {
+      if (prev.includes(dayVal)) {
+        return prev.filter(d => d !== dayVal);
+      } else {
+        if (prev.length >= configuringProgram.daysPerWeek) {
+          alert(`Este plan requiere seleccionar exactamente ${configuringProgram.daysPerWeek} días de entrenamiento.`);
+          return prev;
+        }
+        return [...prev, dayVal];
+      }
+    });
+  };
+
+  const handleConfirmSchedule = () => {
+    if (selectedTrainingDays.length !== configuringProgram.daysPerWeek) {
+      alert(`Por favor, selecciona exactamente ${configuringProgram.daysPerWeek} días.`);
+      return;
+    }
+
     updateUser.mutate({
       activeProgram: {
-        id: STRENGTH_PROGRAM.id,
-        name: STRENGTH_PROGRAM.name,
+        id: configuringProgram.id,
+        name: configuringProgram.name,
         week: 1,
-        day: 1
+        day: 1,
+        trainingDays: selectedTrainingDays
+      }
+    }, {
+      onSuccess: () => {
+        alert(`¡Plan "${configuringProgram.name}" iniciado con éxito! Tus sesiones se han programado en el calendario. 💪`);
+        setConfiguringProgram(null);
+        setSelectedTrainingDays([]);
       }
     });
   };
 
   // Abandon active program
   const handleAbandonProgram = () => {
-    if (!window.confirm('¿Seguro que deseas abandonar tu plan actual de 10 semanas? Perderás tu progreso en el plan actual.')) return;
+    if (!window.confirm('¿Seguro que deseas abandonar tu plan actual? Se perderá tu progreso en el plan.')) return;
     updateUser.mutate({ activeProgram: null });
   };
 
-  // Launch a workout from the active 10-week program
+  // Launch a workout from the active program (Today's Scheduled Day)
   const handleLaunchProgramWorkout = () => {
     if (!activeProgram) return;
-    const workoutConfig = STRENGTH_PROGRAM.workouts[activeProgram.day];
+    const programConfig = WORKOUT_PROGRAMS.find(p => p.id === activeProgram.id);
+    if (!programConfig) return;
+    
+    const workoutConfig = programConfig.workouts[activeProgram.day];
     if (!workoutConfig) return;
 
     const exercises = workoutConfig.exercises.map(ex => ({
@@ -399,9 +449,35 @@ export default function DashboardPage() {
     saveWorkout.mutate(workout);
   };
 
-  // Progress math
-  const programWorkoutCount = activeProgram ? ((activeProgram.week - 1) * 4 + (activeProgram.day - 1)) : 0;
-  const progressPercent = Math.round((programWorkoutCount / 40) * 100);
+  // Launch a scheduled workout selected directly from the calendar
+  const handleLaunchScheduledWorkout = (sched) => {
+    const exercises = sched.exercises.map(ex => ({
+      name: ex.name,
+      sets: prefillExerciseSets(ex.name, ex.sets, historyData)
+    }));
+
+    const workout = {
+      name: `S${sched.week}D${sched.day} - ${sched.name}`,
+      date: new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }),
+      exercises,
+      isProgramWorkout: true,
+      programId: sched.id,
+      programWeek: sched.week,
+      programDay: sched.day
+    };
+
+    saveWorkout.mutate(workout, {
+      onSuccess: () => {
+        alert(`¡Sesión programada S${sched.week}D${sched.day} iniciada! 💪`);
+      }
+    });
+  };
+
+  // Progress calculations
+  const programConfig = activeProgram ? WORKOUT_PROGRAMS.find(p => p.id === activeProgram.id) : null;
+  const totalWorkouts = programConfig ? (programConfig.totalWeeks * programConfig.daysPerWeek) : 40;
+  const programWorkoutCount = activeProgram && programConfig ? ((activeProgram.week - 1) * programConfig.daysPerWeek + (activeProgram.day - 1)) : 0;
+  const progressPercent = Math.round((programWorkoutCount / totalWorkouts) * 100);
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6 animate-fadeIn">
@@ -562,10 +638,10 @@ export default function DashboardPage() {
           
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
-            {/* COLUMN 1 & 2: Program Tracker (Bento Card) */}
+            {/* COLUMN 1 & 2: Program Catalog or Program Tracker */}
             <div className="lg:col-span-2 space-y-6">
-              {activeProgram ? (
-                <BentoCard className="border-blue-500/20 bg-gradient-to-br from-blue-950/10 via-black to-black">
+              {activeProgram && programConfig ? (
+                <BentoCard className="border-blue-500/20 bg-gradient-to-br from-blue-950/10 via-black to-black" hover={false}>
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
                       <span className="inline-flex items-center gap-1.5 text-xs text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider mb-2">
@@ -574,7 +650,7 @@ export default function DashboardPage() {
                       </span>
                       <h2 className="text-2xl font-black text-white">{activeProgram.name}</h2>
                       <p className="text-xs text-gray-400 mt-1">
-                        Rutina de fuerza progresiva estructurada en 10 semanas
+                        Sincronizado con tu calendario de entrenamiento
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -589,13 +665,13 @@ export default function DashboardPage() {
                     <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4">
                       <p className="text-xs text-gray-500 uppercase font-bold">Semana</p>
                       <p className="text-2xl font-mono font-black text-white mt-1">
-                        {activeProgram.week} <span className="text-xs text-gray-500">/ 10</span>
+                        {activeProgram.week} <span className="text-xs text-gray-500">/ {programConfig.totalWeeks}</span>
                       </p>
                     </div>
                     <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4">
                       <p className="text-xs text-gray-500 uppercase font-bold">Entrenamiento</p>
                       <p className="text-2xl font-mono font-black text-white mt-1">
-                        Día {activeProgram.day} <span className="text-xs text-gray-500">/ 4</span>
+                        Día {activeProgram.day} <span className="text-xs text-gray-500">/ {programConfig.daysPerWeek}</span>
                       </p>
                     </div>
                     <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4">
@@ -614,12 +690,12 @@ export default function DashboardPage() {
                   {/* Next Session Box */}
                   <div className="p-5 bg-white/[0.02] border border-white/5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                      <p className="text-xs text-blue-400 font-bold uppercase tracking-wider">Siguiente sesión programada</p>
+                      <p className="text-xs text-blue-400 font-bold uppercase tracking-wider">Hoy toca entrenar</p>
                       <h3 className="text-lg font-bold text-white mt-1">
-                        {STRENGTH_PROGRAM.workouts[activeProgram.day]?.name || 'Entrenamiento'}
+                        {programConfig.workouts[activeProgram.day]?.name || 'Entrenamiento'}
                       </h3>
                       <p className="text-xs text-gray-400 mt-0.5">
-                        {STRENGTH_PROGRAM.workouts[activeProgram.day]?.description || ''}
+                        {programConfig.workouts[activeProgram.day]?.description || ''}
                       </p>
                     </div>
                     <Button onClick={handleLaunchProgramWorkout} className="bg-blue-600 hover:bg-blue-500 text-white font-bold flex items-center gap-2 px-6 py-3 rounded-xl cursor-pointer">
@@ -628,21 +704,38 @@ export default function DashboardPage() {
                   </div>
                 </BentoCard>
               ) : (
-                <BentoCard className="bg-gradient-to-br from-gray-900/40 to-black border-white/5 hover:border-blue-500/20">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="space-y-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider">
-                        <Award size={12} />
-                        Plan de Fuerza
-                      </span>
-                      <h2 className="text-2xl font-black text-white">¿Listo para un plan estructurado?</h2>
-                      <p className="text-xs text-gray-400 max-w-xl">
-                        Comienza la **Rutina de Fuerza Push/Pull de 10 Semanas** con progresión de cargas. El sistema aplicará sobrecarga progresiva (+2.5kg) automáticamente cada vez que completes todas las series de un ejercicio.
-                      </p>
-                    </div>
-                    <Button onClick={handleStartProgram} className="bg-blue-600 hover:bg-blue-500 text-white font-bold shrink-0 cursor-pointer">
-                      Empezar Plan de 10 Semanas
-                    </Button>
+                <BentoCard className="bg-black/40 border-white/5" hover={false}>
+                  <h2 className="text-2xl font-black text-white mb-2 flex items-center gap-2">
+                    <Award className="text-blue-500" />
+                    Biblioteca de Planes Lógicos
+                  </h2>
+                  <p className="text-xs text-gray-400 mb-6">
+                    Elige un plan de entrenamiento estructurado y selecciona tus días de entrenamiento semanales para organizarlo en el calendario.
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {WORKOUT_PROGRAMS.map((prog) => (
+                      <div 
+                        key={prog.id}
+                        className="p-5 bg-white/[0.02] border border-white/5 hover:border-blue-500/30 rounded-2xl flex flex-col justify-between space-y-4 transition-all"
+                      >
+                        <div>
+                          <h3 className="font-bold text-white text-base leading-tight">{prog.name}</h3>
+                          <p className="text-[10px] text-blue-400 font-bold uppercase mt-1 font-mono">
+                            {prog.totalWeeks} semanas • {prog.daysPerWeek} días/sem
+                          </p>
+                          <p className="text-xs text-gray-400 mt-3 leading-relaxed">
+                            {prog.description}
+                          </p>
+                        </div>
+                        <Button 
+                          onClick={() => handleStartConfiguringProgram(prog)} 
+                          className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-2.5 px-4 rounded-xl w-full cursor-pointer"
+                        >
+                          Elegir Plan
+                        </Button>
+                      </div>
+                    ))}
                   </div>
                 </BentoCard>
               )}
@@ -650,7 +743,7 @@ export default function DashboardPage() {
 
             {/* COLUMN 3: Free Workout / Splits Launcher */}
             <div className="space-y-6">
-              <BentoCard className="flex flex-col justify-between h-full">
+              <BentoCard className="flex flex-col justify-between h-full" hover={false}>
                 <div>
                   <h2 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
                     <Dumbbell className="text-blue-500" />
@@ -726,7 +819,11 @@ export default function DashboardPage() {
 
           {/* CALENDAR SECTION: Full-width bento calendar widget */}
           <div className="pt-2">
-            <WorkoutCalendar historyData={historyData} />
+            <WorkoutCalendar 
+              historyData={historyData} 
+              activeProgram={activeProgram}
+              onLaunchScheduledWorkout={handleLaunchScheduledWorkout}
+            />
           </div>
 
         </div>
@@ -803,6 +900,71 @@ export default function DashboardPage() {
                   </Button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* RENDER CASE 4: Program Calendar Config Setup Modal */}
+      {configuringProgram && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn">
+          <div className="bg-gradient-to-br from-gray-900 to-black border border-white/10 rounded-3xl w-full max-w-md shadow-2xl p-6 space-y-6">
+            <div>
+              <h3 className="text-xl font-black text-white flex items-center gap-2">
+                <Calendar className="text-blue-500" />
+                Configurar Calendario
+              </h3>
+              <p className="text-xs text-gray-400 mt-1 leading-normal">
+                Selecciona exactamente **{configuringProgram.daysPerWeek} días** de la semana en los que planeas entrenar para el plan **"{configuringProgram.name}"**.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              {WEEKDAYS_CONFIG.map((day) => {
+                const isSelected = selectedTrainingDays.includes(day.value);
+                return (
+                  <button
+                    key={day.value}
+                    onClick={() => handleToggleTrainingDay(day.value)}
+                    className={`w-full flex items-center justify-between p-3.5 rounded-xl border text-sm font-bold transition cursor-pointer ${
+                      isSelected 
+                        ? 'bg-blue-600/10 border-blue-500 text-white shadow-lg' 
+                        : 'bg-white/[0.02] border-white/5 text-gray-400 hover:border-white/20 hover:text-white'
+                    }`}
+                  >
+                    <span>{day.label}</span>
+                    <span className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs ${
+                      isSelected ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-600'
+                    }`}>
+                      {isSelected ? '✓' : ''}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-gray-400 font-mono border-t border-white/5 pt-4">
+              <span>Seleccionados: {selectedTrainingDays.length} / {configuringProgram.daysPerWeek}</span>
+              {selectedTrainingDays.length === configuringProgram.daysPerWeek && (
+                <span className="text-emerald-400 font-bold">¡Listo!</span>
+              )}
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <Button 
+                variant="secondary" 
+                onClick={() => setConfiguringProgram(null)}
+                className="w-1/3 text-xs py-3"
+              >
+                Cancelar
+              </Button>
+              <Button 
+                onClick={handleConfirmSchedule}
+                disabled={selectedTrainingDays.length !== configuringProgram.daysPerWeek}
+                className="w-2/3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs py-3 cursor-pointer"
+              >
+                Iniciar Plan
+              </Button>
             </div>
           </div>
         </div>

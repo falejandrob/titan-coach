@@ -1,7 +1,8 @@
 /* eslint-disable no-unused-vars */
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Dumbbell, Calendar, CheckCircle2, Trophy, Clock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dumbbell, Calendar as CalendarIcon, CheckCircle2, Trophy, Clock, Play } from 'lucide-react';
 import { BentoCard } from './BentoCard';
+import { WORKOUT_PROGRAMS } from '../../data/workoutPrograms';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Helper to format date as YYYY-MM-DD using local timezone
@@ -14,7 +15,7 @@ const getLocalDateString = (dateObjOrStr) => {
   return `${year}-${month}-${day}`;
 };
 
-export function WorkoutCalendar({ historyData }) {
+export function WorkoutCalendar({ historyData, activeProgram, onLaunchScheduledWorkout }) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDateStr, setSelectedDateStr] = useState(getLocalDateString(new Date()));
 
@@ -45,6 +46,64 @@ export function WorkoutCalendar({ historyData }) {
     return map;
   }, [historyData]);
 
+  // Project scheduled future workouts based on active program and training days
+  const scheduledWorkoutsByDate = useMemo(() => {
+    if (!activeProgram || !activeProgram.trainingDays || activeProgram.trainingDays.length === 0) {
+      return {};
+    }
+
+    const programConfig = WORKOUT_PROGRAMS.find(p => p.id === activeProgram.id);
+    if (!programConfig) return {};
+
+    const scheduleMap = {};
+    const trainingDaysSet = new Set(activeProgram.trainingDays.map(Number)); // e.g. {1, 3, 5, 6} (Mon, Wed, Fri, Sat)
+    
+    let currentW = activeProgram.week;
+    let currentD = activeProgram.day;
+    const daysPerWeek = programConfig.daysPerWeek;
+    const totalWeeks = programConfig.totalWeeks;
+
+    // Start projecting from today onwards for the next 60 days
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+    for (let offset = 0; offset < 60; offset++) {
+      const futureDate = new Date(start.getTime() + offset * 24 * 60 * 60 * 1000);
+      let dayOfWeek = futureDate.getDay(); // 0 = Sunday, 1 = Monday, etc.
+      
+      if (trainingDaysSet.has(dayOfWeek)) {
+        const dateKey = getLocalDateString(futureDate);
+        
+        // Find workout config for currentD
+        const workout = programConfig.workouts[currentD];
+        if (workout) {
+          scheduleMap[dateKey] = {
+            id: programConfig.id,
+            programName: programConfig.name,
+            name: workout.name,
+            description: workout.description || '',
+            week: currentW,
+            day: currentD,
+            exercises: workout.exercises,
+            isScheduled: true
+          };
+        }
+
+        // Advance to next session
+        currentD += 1;
+        if (currentD > daysPerWeek) {
+          currentD = 1;
+          currentW += 1;
+        }
+
+        if (currentW > totalWeeks) {
+          break; // Program completed, stop projecting
+        }
+      }
+    }
+    return scheduleMap;
+  }, [activeProgram]);
+
   // Calendar grid calculations
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDayIndex = new Date(year, month, 1).getDay(); // 0 = Sunday, 1 = Monday, etc.
@@ -67,20 +126,26 @@ export function WorkoutCalendar({ historyData }) {
     // Days of the month
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const dayWorkouts = workoutsByDate[dateStr] || [];
+      const dayHistoryWorkouts = workoutsByDate[dateStr] || [];
+      const scheduledWorkout = scheduledWorkoutsByDate[dateStr] || null;
+
       cells.push({
         type: 'day',
         day,
         dateStr,
-        workouts: dayWorkouts,
-        hasWorkout: dayWorkouts.length > 0
+        historyWorkouts: dayHistoryWorkouts,
+        scheduledWorkout: dayHistoryWorkouts.length === 0 ? scheduledWorkout : null, // Completed takes priority
+        hasHistory: dayHistoryWorkouts.length > 0,
+        hasScheduled: dayHistoryWorkouts.length === 0 && !!scheduledWorkout
       });
     }
     return cells;
-  }, [year, month, daysInMonth, startOffset, workoutsByDate]);
+  }, [year, month, daysInMonth, startOffset, workoutsByDate, scheduledWorkoutsByDate]);
 
-  // Selected date workouts
-  const selectedWorkouts = workoutsByDate[selectedDateStr] || [];
+  // Selected date details
+  const selectedCell = useMemo(() => {
+    return calendarCells.find(cell => cell.dateStr === selectedDateStr) || null;
+  }, [selectedDateStr, calendarCells]);
 
   const selectedFormattedDate = useMemo(() => {
     if (!selectedDateStr) return '';
@@ -95,7 +160,7 @@ export function WorkoutCalendar({ historyData }) {
       <BentoCard className="lg:col-span-2 p-6 bg-black/40 border-white/5 relative" hover={false}>
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2">
-            <Calendar className="text-blue-500 w-5 h-5" />
+            <CalendarIcon className="text-blue-500 w-5 h-5" />
             <h3 className="text-lg font-bold text-white">Calendario de Entrenamientos</h3>
           </div>
           <div className="flex items-center gap-3">
@@ -139,16 +204,21 @@ export function WorkoutCalendar({ historyData }) {
                 className={`aspect-square rounded-2xl flex flex-col items-center justify-center relative transition-all border cursor-pointer ${
                   isSelected 
                     ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20 font-bold' 
-                    : cell.hasWorkout
+                    : cell.hasHistory
                       ? 'bg-blue-900/10 border-blue-500/20 text-blue-400 hover:bg-blue-900/20 hover:border-blue-500/40'
-                      : isToday
-                        ? 'bg-white/5 border-white/20 text-white hover:bg-white/10'
-                        : 'bg-transparent border-transparent text-gray-400 hover:bg-white/5 hover:text-white'
+                      : cell.hasScheduled
+                        ? 'bg-purple-900/5 border-purple-500/20 border-dashed text-purple-400 hover:bg-purple-900/15 hover:border-purple-500/40'
+                        : isToday
+                          ? 'bg-white/5 border-white/20 text-white hover:bg-white/10'
+                          : 'bg-transparent border-transparent text-gray-400 hover:bg-white/5 hover:text-white'
                 }`}
               >
                 <span className="text-sm font-bold font-mono">{cell.day}</span>
-                {cell.hasWorkout && !isSelected && (
+                {cell.hasHistory && !isSelected && (
                   <span className="w-1.5 h-1.5 bg-blue-500 rounded-full absolute bottom-1.5" />
+                )}
+                {cell.hasScheduled && !isSelected && (
+                  <span className="w-1.5 h-1.5 bg-purple-500 rounded-full absolute bottom-1.5" />
                 )}
               </button>
             );
@@ -156,7 +226,7 @@ export function WorkoutCalendar({ historyData }) {
         </div>
       </BentoCard>
 
-      {/* Selected Day Workouts Detail Sidebar */}
+      {/* Selected Day Details Sidebar */}
       <BentoCard className="p-6 bg-black/40 border-white/5 flex flex-col justify-between" hover={false}>
         <div>
           <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
@@ -167,7 +237,7 @@ export function WorkoutCalendar({ historyData }) {
 
           <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
             <AnimatePresence mode="wait">
-              {selectedWorkouts.length === 0 ? (
+              {!selectedCell || (selectedCell.historyWorkouts.length === 0 && !selectedCell.scheduledWorkout) ? (
                 <motion.div
                   key="no-workouts"
                   initial={{ opacity: 0, y: 10 }}
@@ -175,13 +245,14 @@ export function WorkoutCalendar({ historyData }) {
                   exit={{ opacity: 0, y: -10 }}
                   className="text-center py-12 text-gray-500"
                 >
-                  <Dumbbell className="mx-auto mb-3 text-white/10 w-8 h-8 animate-pulse" />
-                  <p className="text-xs">No hay entrenamientos registrados este día.</p>
+                  <Dumbbell className="mx-auto mb-3 text-white/10 w-8 h-8" />
+                  <p className="text-xs">No hay entrenamientos para este día.</p>
                 </motion.div>
-              ) : (
-                selectedWorkouts.map((workout, idx) => (
+              ) : selectedCell.hasHistory ? (
+                /* HISTORY LIST */
+                selectedCell.historyWorkouts.map((workout, idx) => (
                   <motion.div
-                    key={idx}
+                    key={`hist-${idx}`}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="p-4 bg-white/[0.02] border border-white/5 rounded-2xl space-y-3"
@@ -220,14 +291,56 @@ export function WorkoutCalendar({ historyData }) {
                     </div>
                   </motion.div>
                 ))
+              ) : (
+                /* SCHEDULED WORKOUT */
+                (() => {
+                  const sched = selectedCell.scheduledWorkout;
+                  return (
+                    <motion.div
+                      key="sched-workout"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="p-4 bg-purple-950/5 border border-purple-500/20 rounded-2xl space-y-4"
+                    >
+                      <div>
+                        <span className="inline-flex items-center gap-1 text-[10px] text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider mb-2">
+                          Programado
+                        </span>
+                        <h4 className="font-black text-white text-base leading-tight">
+                          S{sched.week}D{sched.day} - {sched.name}
+                        </h4>
+                        <p className="text-xs text-gray-400 mt-1">{sched.description}</p>
+                      </div>
+
+                      <div className="space-y-2.5 border-t border-white/5 pt-3">
+                        <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Ejercicios a realizar:</p>
+                        {sched.exercises?.map((ex, exIdx) => (
+                          <div key={exIdx} className="text-xs flex justify-between text-gray-300">
+                            <span>• {ex.name}</span>
+                            <span className="font-mono text-purple-400">{ex.sets} series</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {onLaunchScheduledWorkout && (
+                        <button
+                          onClick={() => onLaunchScheduledWorkout(sched)}
+                          className="w-full mt-2 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-xs transition cursor-pointer"
+                        >
+                          <Play size={12} fill="currentColor" /> Iniciar Entrenamiento
+                        </button>
+                      )}
+                    </motion.div>
+                  );
+                })()
               )}
             </AnimatePresence>
           </div>
         </div>
 
-        {selectedWorkouts.length > 0 && (
+        {selectedCell && selectedCell.hasHistory && (
           <div className="mt-4 pt-4 border-t border-white/5 flex items-center justify-between text-xs text-gray-400 font-mono">
-            <span>Sesiones: {selectedWorkouts.length}</span>
+            <span>Sesiones: {selectedCell.historyWorkouts.length}</span>
             <span className="flex items-center gap-1">
               <CheckCircle2 size={12} className="text-emerald-500" />
               Completado

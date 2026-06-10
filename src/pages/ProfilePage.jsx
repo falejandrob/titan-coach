@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars */
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useUserProfile, useUpdateUser } from '../store/queries/userQueries';
@@ -6,14 +7,13 @@ import {
   useResetPlan, 
   useResetOnboarding 
 } from '../store/queries/activityQueries';
+import { WORKOUT_PROGRAMS } from '../data/workoutPrograms';
 import {
-  User, Settings, LogOut, RefreshCw, MapPin, Target,
-  Scale, Ruler, Calendar, Activity, Home, Flame,
-  TrendingDown, Award, Lightbulb, Camera,
-  Info, Check, AlertCircle
+  User, Settings, LogOut, RefreshCw, Target,
+  Scale, Ruler, Calendar, Activity, Award, Lightbulb, Camera,
+  Info, Check, AlertCircle, CalendarDays
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { calculateMacros } from "../features/onboarding/utils/planGenerator";
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 
 export default function ProfilePage() {
@@ -37,10 +37,10 @@ export default function ProfilePage() {
   // Sync formData when userData loads
   useEffect(() => {
     if (userData?.profile && !isEditing) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData(userData.profile);
     }
   }, [userData, isEditing]);
-
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -89,12 +89,9 @@ export default function ProfilePage() {
       age: Number(formData.age)
     };
 
-    const newMacros = calculateMacros(newProfile);
-
-    // Update user profile and macros
+    // Update user profile
     updateUser.mutate({
-      profile: newProfile,
-      macros: newMacros
+      profile: newProfile
     }, {
       onSuccess: () => {
         setIsEditing(false);
@@ -107,14 +104,11 @@ export default function ProfilePage() {
     });
   };
 
-
-
   const handleResetPlan = () => {
-    resetPlan.mutate(undefined, {
+    updateUser.mutate({ activeProgram: null }, {
       onSuccess: () => {
-        setHasPlan(false);
         setShowResetModal(false);
-        navigate('/onboarding');
+        alert("Plan reiniciado con éxito.");
       },
       onError: () => {
         alert("Hubo un error al reiniciar el plan.");
@@ -135,38 +129,22 @@ export default function ProfilePage() {
     });
   };
 
-  // Calculate weekly progress
-  const calculateWeeklyProgress = () => {
-    if (!userData?.plan || !userData?.currentWeek) return 0;
-    const currentWeekData = userData.plan[userData.currentWeek - 1];
-    if (!currentWeekData) return 0;
-
-    let totalExercises = 0;
-    let completedExercises = 0;
-
-    currentWeekData.days.forEach(day => {
-      if (!day.isRest && day.exercises) {
-        day.exercises.forEach(ex => {
-          totalExercises++;
-          if (ex.completed) completedExercises++;
-        });
-      }
-    });
-
-    return totalExercises > 0 ? Math.round((completedExercises / totalExercises) * 100) : 0;
-  };
+  // Calculate plan progress
+  const activeProgram = userData?.activeProgram;
+  const programConfig = activeProgram ? WORKOUT_PROGRAMS.find(p => p.id === activeProgram.id) : null;
+  const totalWorkouts = programConfig ? (programConfig.totalWeeks * programConfig.daysPerWeek) : 0;
+  const programWorkoutCount = activeProgram && programConfig ? ((activeProgram.week - 1) * programConfig.daysPerWeek + (activeProgram.day - 1)) : 0;
+  
+  const planProgress = totalWorkouts > 0 ? Math.round((programWorkoutCount / totalWorkouts) * 100) : 0;
 
   // Motivational message based on progress
   const getMotivationalMessage = () => {
-    if (!userData?.profile) return "¡Bienvenido, Titán!";
-
-    const progress = calculateWeeklyProgress();
     const firstName = currentUser?.displayName?.split(' ')[0] || 'Titán';
-
-    if (progress >= 80) return `¡Excelente trabajo, ${firstName}! Estás dominando esta semana 💪`;
-    if (progress >= 50) return `¡Sigue así, ${firstName}! Ya llevas más de la mitad 🔥`;
-    if (progress >= 20) return `¡Buen comienzo, ${firstName}! Mantén el impulso ⚡`;
-    return `¡Hola ${firstName}! Es hora de entrenar hoy 🎯`;
+    if (!activeProgram) return `¡Hola ${firstName}! Elige un plan en el Dashboard para empezar 🎯`;
+    if (planProgress >= 80) return `¡Excelente trabajo, ${firstName}! Estás dominando este plan 💪`;
+    if (planProgress >= 50) return `¡Sigue así, ${firstName}! Ya llevas más de la mitad de tu plan de entrenamiento 🔥`;
+    if (planProgress >= 20) return `¡Buen comienzo, ${firstName}! Mantén el impulso en tu rutina ⚡`;
+    return `¡A por todas, ${firstName}! Estás en el día 1 de tu plan 🎯`;
   };
 
   const dailyTips = [
@@ -180,54 +158,61 @@ export default function ProfilePage() {
 
   if (userLoading) return <div className="text-center text-white mt-20">Cargando perfil...</div>;
 
-  const weeklyProgress = calculateWeeklyProgress();
   const progressData = [
-    { name: 'Completado', value: weeklyProgress },
-    { name: 'Pendiente', value: 100 - weeklyProgress }
+    { name: 'Completado', value: planProgress },
+    { name: 'Pendiente', value: 100 - planProgress }
   ];
-  const COLORS = ['#10b981', '#374151'];
+  const COLORS = ['#3b82f6', '#374151'];
+
+  const getWeekdayLabels = (daysArray) => {
+    if (!daysArray) return '';
+    const labels = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    return daysArray.map(d => labels[Number(d)]).join(', ');
+  };
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
       {/* Motivational Banner */}
-      <div className="bg-gradient-to-r from-blue-600 to-emerald-600 rounded-2xl p-6 border border-blue-500 shadow-lg">
+      <div className="bg-gradient-to-r from-blue-900/40 to-black rounded-2xl p-6 border border-blue-500/30 shadow-lg">
         <div className="flex items-center gap-3">
-          <Award className="w-8 h-8 text-white" />
+          <Award className="w-8 h-8 text-blue-500" />
           <div>
             <h2 className="text-xl font-bold text-white">{getMotivationalMessage()}</h2>
-            <p className="text-blue-100 text-sm">Progreso Semanal: {weeklyProgress}% completado</p>
+            {activeProgram && (
+              <p className="text-blue-400 text-sm font-semibold mt-0.5">Plan de entrenamiento: {planProgress}% completado</p>
+            )}
           </div>
         </div>
       </div>
 
       {/* Header Profile */}
-      <div className="glass-card rounded-2xl p-6 md:p-8 border border-gray-700/50 shadow-lg">
+      <div className="glass-card rounded-2xl p-6 md:p-8 border border-gray-800 shadow-lg bg-white/[0.02]">
         <div className="flex flex-col md:flex-row items-center gap-6">
           <div className="relative group">
             <img
-              src={currentUser?.photoURL || `https://ui-avatars.com/api/?name=${currentUser?.displayName}&background=random`}
+              src={currentUser?.photoURL || `https://ui-avatars.com/api/?name=${currentUser?.displayName || 'Titan'}&background=random`}
               alt="Profile"
               className="w-28 h-28 md:w-32 md:h-32 rounded-full border-4 border-blue-600 shadow-2xl transition transform group-hover:scale-105"
             />
             <button
               title="Cambiar foto de perfil"
-              className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-500 p-2.5 rounded-full border-4 border-gray-800 transition group"
+              className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-500 p-2.5 rounded-full border-4 border-gray-900 transition group cursor-pointer"
             >
               <Camera size={18} className="text-white" />
             </button>
           </div>
           <div className="text-center md:text-left flex-1">
-            <h1 className="text-3xl font-bold text-white mb-1">{currentUser?.displayName}</h1>
+            <h1 className="text-3xl font-bold text-white mb-1">{currentUser?.displayName || 'Titán'}</h1>
             <p className="text-gray-400 mb-3">{currentUser?.email}</p>
             <div className="flex items-center flex-wrap justify-center md:justify-start gap-2">
-              <span className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs rounded-full">
-                📅 Unido el {new Date(currentUser?.metadata.creationTime).toLocaleDateString('es-ES')}
+              <span className="px-3 py-1.5 bg-gray-800 text-gray-400 text-xs rounded-full">
+                📅 Unido el {currentUser?.metadata?.creationTime ? new Date(currentUser.metadata.creationTime).toLocaleDateString('es-ES') : 'Recientemente'}
               </span>
             </div>
           </div>
           <button
             onClick={logout}
-            className="px-4 py-2 bg-gray-700 hover:bg-red-900/30 hover:text-red-400 text-gray-300 rounded-lg transition flex items-center gap-2 border border-transparent hover:border-red-900/50 font-medium"
+            className="px-4 py-2 bg-gray-800 hover:bg-red-950/20 hover:text-red-400 text-gray-300 rounded-lg transition flex items-center gap-2 border border-transparent hover:border-red-900/30 font-medium cursor-pointer"
           >
             <LogOut size={18} />
             <span className="hidden sm:inline">Cerrar Sesión</span>
@@ -239,14 +224,14 @@ export default function ProfilePage() {
         {/* Left Column - Physical Data */}
         <div className="lg:col-span-2 space-y-6">
           {/* Physical Data Card */}
-          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
+          <div className="glass-card rounded-xl p-6 border border-gray-800 shadow-lg bg-white/[0.02]">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold text-white flex items-center gap-2">
                 <Settings className="text-blue-500" size={24} /> Datos Físicos
               </h2>
               <button
                 onClick={() => isEditing ? handleSave() : setIsEditing(true)}
-                className={`text-sm font-bold px-5 py-2 rounded-lg transition shadow-md flex items-center gap-2 ${isEditing
+                className={`text-sm font-bold px-5 py-2 rounded-lg transition shadow-md flex items-center gap-2 cursor-pointer ${isEditing
                   ? 'bg-emerald-600 text-white hover:bg-emerald-500'
                   : 'bg-blue-600 text-white hover:bg-blue-500'
                   }`}
@@ -292,7 +277,7 @@ export default function ProfilePage() {
                 color="text-purple-400"
                 error={errors.age}
               />
-              <div className="p-4 bg-gray-900/50 rounded-xl border border-gray-700 hover:border-gray-600 transition group">
+              <div className="p-4 bg-gray-900/20 rounded-xl border border-gray-800 hover:border-gray-700 transition group">
                 <div className="flex items-center justify-between mb-2">
                   <label className="flex items-center gap-2 text-sm font-semibold text-gray-300">
                     <User className="w-6 h-6 text-orange-400" />
@@ -302,35 +287,13 @@ export default function ProfilePage() {
                 </div>
                 <select
                   name="gender"
-                  value={formData.gender}
+                  value={formData.gender || 'male'}
                   onChange={handleInputChange}
                   disabled={!isEditing}
-                  className="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2.5 text-white disabled:opacity-50 focus:ring-2 focus:ring-blue-500 outline-none transition font-medium"
+                  className="w-full bg-gray-800/40 border border-gray-700 rounded-lg px-3 py-2.5 text-white disabled:opacity-50 focus:ring-2 focus:ring-blue-500 outline-none transition font-medium"
                 >
                   <option value="male">👨 Hombre</option>
                   <option value="female">👩 Mujer</option>
-                </select>
-              </div>
-              <div className="md:col-span-2 p-4 bg-gray-900/50 rounded-xl border border-gray-700 hover:border-gray-600 transition group">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="flex items-center gap-2 text-sm font-semibold text-gray-300">
-                    <Activity className="w-6 h-6 text-yellow-400" />
-                    Nivel de Actividad
-                  </label>
-                  <Info size={14} className="text-gray-500 group-hover:text-gray-400 transition" title="Tu nivel de actividad física diaria" />
-                </div>
-                <select
-                  name="activityLevel"
-                  value={formData.activityLevel || 'sedentary'}
-                  onChange={handleInputChange}
-                  disabled={!isEditing}
-                  className="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2.5 text-white disabled:opacity-50 focus:ring-2 focus:ring-blue-500 outline-none transition font-medium"
-                >
-                  <option value="sedentary">🪑 Sedentario (poco o ningún ejercicio)</option>
-                  <option value="light">🚶 Ligero (ejercicio 1-3 días/semana)</option>
-                  <option value="moderate">🏃 Moderado (ejercicio 3-5 días/semana)</option>
-                  <option value="active">💪 Activo (ejercicio 6-7 días/semana)</option>
-                  <option value="very_active">🔥 Muy Activo (ejercicio intenso diario)</option>
                 </select>
               </div>
             </div>
@@ -338,7 +301,7 @@ export default function ProfilePage() {
             {isEditing && (
               <button
                 onClick={() => setIsEditing(false)}
-                className="w-full mt-4 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-lg transition font-medium"
+                className="w-full mt-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition font-medium cursor-pointer"
               >
                 Cancelar
               </button>
@@ -346,51 +309,77 @@ export default function ProfilePage() {
           </div>
 
           {/* Current Plan Card */}
-          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg">
+          <div className="glass-card rounded-xl p-6 border border-gray-800 shadow-lg bg-white/[0.02]">
             <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-              <Target className="text-purple-500" size={24} /> Tu Plan Actual
+              <Target className="text-blue-500" size={24} /> Tu Plan de Entrenamiento
             </h2>
 
-            <div className="grid md:grid-cols-1 gap-4 mb-6">
-              <div className="flex items-center gap-4 p-4 bg-gradient-to-br from-orange-900/30 to-red-900/30 rounded-xl border border-orange-800/50">
-                <div className="p-3 bg-orange-500/20 rounded-xl">
-                  <Flame size={28} className="text-orange-400" />
-                </div>
-                <div>
-                  <p className="text-xs text-orange-300 uppercase tracking-wider font-semibold">Objetivo</p>
-                  <p className="font-bold text-white text-lg">
-                    {userData?.profile?.goal === 'lose_fat' ? '🔥 Perder Grasa' : '💪 Ganar Músculo'}
-                  </p>
-                </div>
-              </div>
-            </div>
+            {activeProgram && programConfig ? (
+              <div className="space-y-6">
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="flex items-center gap-4 p-4 bg-white/[0.01] rounded-xl border border-gray-800">
+                    <div className="p-3 bg-blue-500/10 rounded-xl">
+                      <Award size={24} className="text-blue-400" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold">Plan Seleccionado</p>
+                      <p className="font-bold text-white text-sm">
+                        {activeProgram.name}
+                      </p>
+                    </div>
+                  </div>
 
-            {/* Progress Chart */}
-            <div className="bg-gray-900/50 rounded-xl p-4 border border-gray-700">
-              <h3 className="text-sm font-bold text-gray-300 mb-3 flex items-center gap-2">
-                <TrendingDown size={16} className="text-blue-400" />
-                Progreso del Plan
-              </h3>
-              <div className="h-48">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={progressData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={40}
-                      outerRadius={60}
-                      paddingAngle={5}
-                      dataKey="value"
-                    >
-                      {progressData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
+                  <div className="flex items-center gap-4 p-4 bg-white/[0.01] rounded-xl border border-gray-800">
+                    <div className="p-3 bg-purple-500/10 rounded-xl">
+                      <CalendarDays size={24} className="text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold">Días de Entrenamiento</p>
+                      <p className="font-bold text-white text-xs leading-normal">
+                        {getWeekdayLabels(activeProgram.trainingDays)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Progress Chart */}
+                <div className="bg-gray-900/10 rounded-xl p-4 border border-gray-800 flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-bold text-gray-300 mb-1">
+                      Progreso Global del Plan
+                    </h3>
+                    <p className="text-xs text-gray-500">
+                      Entrenamientos completados: {programWorkoutCount} de {totalWorkouts}
+                    </p>
+                  </div>
+                  <div className="w-32 h-32 shrink-0">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={progressData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={25}
+                          outerRadius={40}
+                          paddingAngle={3}
+                          dataKey="value"
+                        >
+                          {progressData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          ))}
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="text-center py-8 text-gray-500 border border-dashed border-gray-800 rounded-xl">
+                <Award className="mx-auto mb-3 text-white/5 w-10 h-10" />
+                <p className="text-sm">No tienes ningún plan de entrenamiento activo.</p>
+                <p className="text-xs mt-1">Visita el Dashboard para elegir uno de la biblioteca.</p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -398,28 +387,30 @@ export default function ProfilePage() {
         <div className="space-y-6">
 
           {/* Daily Tip */}
-          <div className="glass-card rounded-xl p-6 border border-gray-700/50 shadow-lg bg-gradient-to-br from-purple-900/20 to-blue-900/20">
+          <div className="glass-card rounded-xl p-6 border border-gray-800 shadow-lg bg-gradient-to-br from-blue-950/10 to-black">
             <h2 className="text-xl font-bold text-white mb-3 flex items-center gap-2">
               <Lightbulb className="text-yellow-400" size={24} /> Consejo del Día
             </h2>
-            <p className="text-gray-300 italic">"{currentTip}"</p>
+            <p className="text-gray-300 italic text-sm">"{currentTip}"</p>
           </div>
 
           {/* Danger Zone */}
-          <div className="glass-card rounded-xl p-6 border border-red-900/30 shadow-lg">
+          <div className="glass-card rounded-xl p-6 border border-red-950/20 shadow-lg bg-white/[0.01]">
             <h2 className="text-xl font-bold text-red-400 mb-4 flex items-center gap-2">
               <AlertCircle size={24} /> Zona de Peligro
             </h2>
             <div className="space-y-3">
-              <button
-                onClick={() => setShowResetModal(true)}
-                className="w-full py-3 bg-gray-800 hover:bg-red-900/20 text-red-400 border border-red-900/30 rounded-xl font-medium transition flex items-center justify-center gap-2"
-              >
-                <RefreshCw size={18} /> Reiniciar Progreso del Plan
-              </button>
+              {activeProgram && (
+                <button
+                  onClick={() => setShowResetModal(true)}
+                  className="w-full py-3 bg-gray-900 hover:bg-red-950/10 text-red-400 border border-red-950/20 rounded-xl font-medium transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <RefreshCw size={18} /> Detener Plan Activo
+                </button>
+              )}
               <button
                 onClick={() => setShowOnboardingModal(true)}
-                className="w-full py-3 bg-red-900/20 hover:bg-red-900/40 text-red-400 border border-red-900/50 rounded-xl font-medium transition flex items-center justify-center gap-2"
+                className="w-full py-3 bg-red-950/15 hover:bg-red-950/25 text-red-400 border border-red-950/30 rounded-xl font-medium transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <LogOut size={18} /> Reiniciar Todo (Onboarding)
               </button>
@@ -431,9 +422,9 @@ export default function ProfilePage() {
       {/* Reset Plan Modal */}
       {showResetModal && (
         <ConfirmModal
-          title="¿Reiniciar Progreso?"
-          message="Esto borrará tu progreso actual de entrenamiento, pero mantendrá tu perfil y configuración. Tendrás que empezar tu plan desde la semana 1."
-          confirmText="Sí, Reiniciar Progreso"
+          title="¿Detener Plan Activo?"
+          message="Esto cancelará tu plan activo actual y lo quitará del calendario. Se mantendrán tus registros históricos de entrenamiento."
+          confirmText="Sí, Detener Plan"
           cancelText="Cancelar"
           onConfirm={handleResetPlan}
           onCancel={() => setShowResetModal(false)}
@@ -444,8 +435,8 @@ export default function ProfilePage() {
       {/* Reset Onboarding Modal */}
       {showOnboardingModal && (
         <ConfirmModal
-          title="¿Reiniciar Onboarding?"
-          message="Esto borrará TODOS tus datos incluyendo perfil, plan y progreso. Tendrás que configurar todo desde cero. Esta acción no se puede deshacer."
+          title="¿Reiniciar Aplicación?"
+          message="Esto borrará TODOS tus datos de perfil, plan activo e historial de entrenamientos de forma permanente. Tendrás que configurar tu perfil de nuevo."
           confirmText="Sí, Borrar Todo"
           cancelText="Cancelar"
           onConfirm={handleResetOnboarding}
@@ -460,7 +451,7 @@ export default function ProfilePage() {
 // Physical Data Card Component
 function PhysicalDataCard({ icon, label, value, unit, name, onChange, disabled, tooltip, color, error }) {
   return (
-    <div className={`p-4 bg-gray-900/50 rounded-xl border transition group ${error ? 'border-red-500/50' : 'border-gray-700 hover:border-gray-600'}`}>
+    <div className={`p-4 bg-gray-900/20 rounded-xl border transition group ${error ? 'border-red-500/50' : 'border-gray-800 hover:border-gray-700'}`}>
       <div className="flex items-center justify-between mb-2">
         <label className="flex items-center gap-2 text-sm font-semibold text-gray-300">
           <span className={color}>{icon}</span>
@@ -475,7 +466,7 @@ function PhysicalDataCard({ icon, label, value, unit, name, onChange, disabled, 
           value={value || ''}
           onChange={onChange}
           disabled={disabled}
-          className="w-full bg-gray-800 border border-gray-600 rounded-lg px-3 py-2.5 text-white text-lg font-bold focus:ring-2 focus:ring-blue-500 outline-none disabled:opacity-50 disabled:cursor-not-allowed transition"
+          className="w-full bg-gray-800/40 border border-gray-700 rounded-lg px-3 py-2.5 text-white text-lg font-bold focus:ring-2 focus:ring-blue-500 outline-none disabled:opacity-50 disabled:cursor-not-allowed transition"
         />
         <span className="text-gray-400 text-sm font-medium">{unit}</span>
       </div>
@@ -486,8 +477,8 @@ function PhysicalDataCard({ icon, label, value, unit, name, onChange, disabled, 
 
 // Confirmation Modal Component
 function ConfirmModal({ title, message, confirmText, cancelText, onConfirm, onCancel, type = 'warning' }) {
-  const bgColor = type === 'danger' ? 'from-red-900/20 to-red-800/20' : 'from-yellow-900/20 to-orange-800/20';
-  const borderColor = type === 'danger' ? 'border-red-700' : 'border-yellow-700';
+  const bgColor = type === 'danger' ? 'from-red-950/10 to-red-900/10' : 'from-yellow-950/10 to-orange-900/10';
+  const borderColor = type === 'danger' ? 'border-red-900/30' : 'border-yellow-900/30';
   const iconColor = type === 'danger' ? 'text-red-400' : 'text-yellow-400';
   const buttonColor = type === 'danger'
     ? 'bg-red-600 hover:bg-red-500'
@@ -500,17 +491,17 @@ function ConfirmModal({ title, message, confirmText, cancelText, onConfirm, onCa
           <AlertCircle className={`${iconColor} w-8 h-8`} />
           <h3 className="text-xl font-bold text-white">{title}</h3>
         </div>
-        <p className="text-gray-300 mb-6 leading-relaxed">{message}</p>
+        <p className="text-gray-300 mb-6 leading-relaxed text-sm">{message}</p>
         <div className="flex gap-3">
           <button
             onClick={onConfirm}
-            className={`flex-1 py-3 ${buttonColor} text-white rounded-lg font-bold transition`}
+            className={`flex-1 py-3 ${buttonColor} text-white rounded-lg font-bold transition cursor-pointer text-xs`}
           >
             {confirmText}
           </button>
           <button
             onClick={onCancel}
-            className="flex-1 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-bold transition"
+            className="flex-1 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg font-bold transition cursor-pointer text-xs"
           >
             {cancelText}
           </button>
