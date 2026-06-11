@@ -87,7 +87,7 @@ export const activityRepository = {
       currentWeek: 1,
       currentDay: 1
     });
-    await activityRepository.deleteUserCollectionDocs(userId, 'nutrition');
-    await activityRepository.deleteUserCollectionDocs(userId, 'activity');
+    await activityRepository.deleteUserCollectionDocs(userId, 'workouts_history');
+    await activityRepository.deleteUserCollectionDocs(userId, 'weight_history');
   }
 };

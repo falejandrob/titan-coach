@@ -496,10 +496,15 @@ export default function DashboardPage() {
           </div>
           {localWorkout && (
             <div className="flex gap-2">
-              <Button variant="danger" onClick={handleCancelWorkout}>
+              <Button variant="danger" onClick={handleCancelWorkout} disabled={completeWorkout.isPending}>
                 Cancelar
               </Button>
-              <Button onClick={handleFinishWorkout} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
+              <Button 
+                onClick={handleFinishWorkout} 
+                disabled={completeWorkout.isPending}
+                isLoading={completeWorkout.isPending}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+              >
                 Finalizar Entrenamiento
               </Button>
             </div>
@@ -713,7 +718,7 @@ export default function DashboardPage() {
                     Elige un plan de entrenamiento estructurado y selecciona tus días de entrenamiento semanales para organizarlo en el calendario.
                   </p>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {WORKOUT_PROGRAMS.map((prog) => (
                       <div 
                         key={prog.id}

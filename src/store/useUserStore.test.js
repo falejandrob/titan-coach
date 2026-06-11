@@ -5,17 +5,18 @@ describe('useUserStore', () => {
   beforeEach(() => {
     // Clean up store before each test
     useUserStore.getState().clearStore();
+    useUserStore.getState().setTheme('dark');
   });
 
-  it('sets and clears user data', () => {
+  it('manages theme and preserves it on clearStore', () => {
     const store = useUserStore.getState();
-    expect(store.userData).toBeNull();
+    expect(store.theme).toBe('dark');
     
-    store.setUserData({ profile: { name: 'Test' } });
-    expect(useUserStore.getState().userData).toEqual({ profile: { name: 'Test' } });
+    store.setTheme('light');
+    expect(useUserStore.getState().theme).toBe('light');
     
     useUserStore.getState().clearStore();
-    expect(useUserStore.getState().userData).toBeNull();
+    expect(useUserStore.getState().theme).toBe('light');
   });
 
   it('updates current week view', () => {
@@ -24,5 +25,9 @@ describe('useUserStore', () => {
     
     store.setCurrentWeekView(5);
     expect(useUserStore.getState().currentWeekView).toBe(5);
+
+    useUserStore.getState().clearStore();
+    expect(useUserStore.getState().currentWeekView).toBe(1);
   });
 });
+

@@ -2,17 +2,19 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { useCreateUser } from '../../store/queries/userQueries';
+import { useCreateUser, useUserProfile } from '../../store/queries/userQueries';
 import { BentoCard } from '../../components/ui/BentoCard';
 import { Button } from '../../components/ui/Button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User as UserIcon, Calendar, Scale, Ruler } from 'lucide-react';
 
 export default function OnboardingForm() {
-  const { currentUser, hasPlan, setHasPlan } = useAuth();
+  const { currentUser } = useAuth();
+  const { data: userProfile, isLoading: profileLoading } = useUserProfile();
   const createUser = useCreateUser();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [direction, setDirection] = useState(1); // 1 for forward, -1 for backward
   const [errors, setErrors] = useState({});
   
   const [formData, setFormData] = useState({
@@ -23,6 +25,15 @@ export default function OnboardingForm() {
     height: ''
   });
 
+  if (profileLoading) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="animate-spin w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  const hasPlan = !!userProfile?.hasPlan;
   if (hasPlan) return <Navigate to="/dashboard" replace />;
 
   const handleChange = (e) => {
@@ -71,12 +82,14 @@ export default function OnboardingForm() {
 
   const handleNext = () => {
     if (validateStep(step)) {
+      setDirection(1);
       setStep(s => Math.min(2, s + 1));
     }
   };
 
   const handleBack = () => {
     setErrors({});
+    setDirection(-1);
     setStep(s => Math.max(1, s - 1));
   };
 
@@ -98,10 +111,24 @@ export default function OnboardingForm() {
 
     createUser.mutate({ userId: currentUser.uid, data: fullUserProfile }, {
       onSuccess: () => {
-        setHasPlan(true);
         navigate('/dashboard');
       }
     });
+  };
+
+  const variants = {
+    enter: (dir) => ({
+      x: dir > 0 ? 50 : -50,
+      opacity: 0
+    }),
+    center: {
+      x: 0,
+      opacity: 1
+    },
+    exit: (dir) => ({
+      x: dir < 0 ? 50 : -50,
+      opacity: 0
+    })
   };
 
   return (
@@ -121,14 +148,17 @@ export default function OnboardingForm() {
           </h1>
           <p className="text-gray-400 mb-8">Paso {step} de 2</p>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <AnimatePresence mode="wait">
+          <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            <AnimatePresence mode="wait" custom={direction}>
               {step === 1 && (
                 <motion.div
                   key="step1"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
+                  custom={direction}
+                  variants={variants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: 0.2, ease: "easeInOut" }}
                   className="space-y-4"
                 >
                   <div className="space-y-2">
@@ -181,9 +211,12 @@ export default function OnboardingForm() {
               {step === 2 && (
                 <motion.div
                   key="step2"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
+                  custom={direction}
+                  variants={variants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: 0.2, ease: "easeInOut" }}
                   className="space-y-4"
                 >
                   <div className="space-y-2">
@@ -231,7 +264,7 @@ export default function OnboardingForm() {
                   Continuar
                 </Button>
               ) : (
-                <Button type="submit" isLoading={createUser.isPending} className="w-full cursor-pointer">
+                <Button type="submit" isLoading={createUser.isPending} disabled={createUser.isPending} className="w-full cursor-pointer">
                   Comenzar
                 </Button>
               )}

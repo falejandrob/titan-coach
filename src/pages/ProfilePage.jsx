@@ -15,9 +15,10 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
+import { BentoCard } from '../components/ui/BentoCard';
 
 export default function ProfilePage() {
-  const { currentUser, logout, setHasPlan } = useAuth();
+  const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
 
   // Queries & Mutations
@@ -116,10 +117,17 @@ export default function ProfilePage() {
     });
   };
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
+
   const handleResetOnboarding = () => {
     resetOnboarding.mutate(undefined, {
       onSuccess: () => {
-        setHasPlan(false);
         setShowOnboardingModal(false);
         navigate('/onboarding');
       },
@@ -186,7 +194,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Header Profile */}
-      <div className="glass-card rounded-2xl p-6 md:p-8 border border-gray-800 shadow-lg bg-white/[0.02]">
+      <BentoCard className="p-6 md:p-8" hover={false}>
         <div className="flex flex-col md:flex-row items-center gap-6">
           <div className="relative group">
             <img
@@ -211,20 +219,20 @@ export default function ProfilePage() {
             </div>
           </div>
           <button
-            onClick={logout}
+            onClick={handleLogout}
             className="px-4 py-2 bg-gray-800 hover:bg-red-950/20 hover:text-red-400 text-gray-300 rounded-lg transition flex items-center gap-2 border border-transparent hover:border-red-900/30 font-medium cursor-pointer"
           >
             <LogOut size={18} />
             <span className="hidden sm:inline">Cerrar Sesión</span>
           </button>
         </div>
-      </div>
+      </BentoCard>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column - Physical Data */}
         <div className="lg:col-span-2 space-y-6">
           {/* Physical Data Card */}
-          <div className="glass-card rounded-xl p-6 border border-gray-800 shadow-lg bg-white/[0.02]">
+          <BentoCard hover={false}>
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold text-white flex items-center gap-2">
                 <Settings className="text-blue-500" size={24} /> Datos Físicos
@@ -306,10 +314,10 @@ export default function ProfilePage() {
                 Cancelar
               </button>
             )}
-          </div>
+          </BentoCard>
 
           {/* Current Plan Card */}
-          <div className="glass-card rounded-xl p-6 border border-gray-800 shadow-lg bg-white/[0.02]">
+          <BentoCard hover={false}>
             <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
               <Target className="text-blue-500" size={24} /> Tu Plan de Entrenamiento
             </h2>
@@ -380,22 +388,22 @@ export default function ProfilePage() {
                 <p className="text-xs mt-1">Visita el Dashboard para elegir uno de la biblioteca.</p>
               </div>
             )}
-          </div>
+          </BentoCard>
         </div>
 
         {/* Right Column - Actions */}
         <div className="space-y-6">
 
           {/* Daily Tip */}
-          <div className="glass-card rounded-xl p-6 border border-gray-800 shadow-lg bg-gradient-to-br from-blue-950/10 to-black">
+          <BentoCard className="bg-gradient-to-br from-blue-950/10 to-black" hover={false}>
             <h2 className="text-xl font-bold text-white mb-3 flex items-center gap-2">
               <Lightbulb className="text-yellow-400" size={24} /> Consejo del Día
             </h2>
             <p className="text-gray-300 italic text-sm">"{currentTip}"</p>
-          </div>
+          </BentoCard>
 
           {/* Danger Zone */}
-          <div className="glass-card rounded-xl p-6 border border-red-950/20 shadow-lg bg-white/[0.01]">
+          <BentoCard className="border-red-950/20 bg-white/[0.01]" hover={false}>
             <h2 className="text-xl font-bold text-red-400 mb-4 flex items-center gap-2">
               <AlertCircle size={24} /> Zona de Peligro
             </h2>
@@ -415,7 +423,7 @@ export default function ProfilePage() {
                 <LogOut size={18} /> Reiniciar Todo (Onboarding)
               </button>
             </div>
-          </div>
+          </BentoCard>
         </div>
       </div>
 

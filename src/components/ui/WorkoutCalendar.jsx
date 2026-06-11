@@ -183,12 +183,12 @@ export function WorkoutCalendar({ historyData, activeProgram, onLaunchScheduledW
         </div>
 
         {/* Days of Week Header */}
-        <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">
+        <div className="grid grid-cols-7 gap-1 md:gap-2 text-center text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">
           {weekdays.map(d => <span key={d}>{d}</span>)}
         </div>
 
         {/* Days Grid */}
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-7 gap-1 md:gap-2">
           {calendarCells.map((cell) => {
             if (cell.type === 'empty') {
               return <div key={cell.id} className="aspect-square" />;
@@ -252,7 +252,7 @@ export function WorkoutCalendar({ historyData, activeProgram, onLaunchScheduledW
                 /* HISTORY LIST */
                 selectedCell.historyWorkouts.map((workout, idx) => (
                   <motion.div
-                    key={`hist-${idx}`}
+                    key={workout.id || `hist-${selectedDateStr}-${idx}`}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="p-4 bg-white/[0.02] border border-white/5 rounded-2xl space-y-3"

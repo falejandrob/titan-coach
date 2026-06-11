@@ -1,7 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { Suspense, lazy } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useUserProfile } from '../store/queries/userQueries';
 import AppLayout from '../components/layout/AppLayout';
 
 // 🚀 Code-splitting: Cargamos las vistas de forma diferida (lazy load)
@@ -9,6 +10,7 @@ import AppLayout from '../components/layout/AppLayout';
 const LoginPage = lazy(() => import('../features/auth/LoginPage'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
+const NutritionPage = lazy(() => import('../pages/NutritionPage'));
 const OnboardingForm = lazy(() => import('../features/onboarding/OnboardingForm'));
 
 // Componente para manejar el estado de carga de las vistas lazy
@@ -26,9 +28,13 @@ function SuspenseWrapper({ children }) {
 
 // Componente para rutas protegidas
 function ProtectedRoute({ children }) {
-  const { currentUser, loading, hasPlan } = useAuth();
+  const { currentUser, loading } = useAuth();
+  const { data: userProfile, isLoading: profileLoading } = useUserProfile();
+  const location = useLocation();
   
-  if (loading) {
+  const loadingState = loading || (!!currentUser && profileLoading);
+
+  if (loadingState) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="animate-spin w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full" />
@@ -38,7 +44,8 @@ function ProtectedRoute({ children }) {
 
   if (!currentUser) return <Navigate to="/login" replace />;
 
-  const isOnboarding = window.location.pathname === '/onboarding';
+  const hasPlan = !!userProfile?.hasPlan;
+  const isOnboarding = location.pathname === '/onboarding';
   if (!hasPlan && !isOnboarding) return <Navigate to="/onboarding" replace />;
   if (hasPlan && isOnboarding) return <Navigate to="/dashboard" replace />;
 
@@ -81,7 +88,14 @@ export const router = createBrowserRouter([
           </SuspenseWrapper>
         )
       },
-
+      { 
+        path: 'nutrition', 
+        element: (
+          <SuspenseWrapper>
+            <NutritionPage />
+          </SuspenseWrapper>
+        )
+      },
       { 
         path: 'profile', 
         element: (

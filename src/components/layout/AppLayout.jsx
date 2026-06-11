@@ -2,20 +2,28 @@
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { LayoutDashboard, User, LogOut } from 'lucide-react';
+import { LayoutDashboard, User, LogOut, Apple } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function AppLayout() {
   const { logout } = useAuth();
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
   const location = useLocation();
 
   const navItems = [
     { path: '/dashboard', icon: <LayoutDashboard size={24} />, label: 'Plan' },
+    { path: '/nutrition', icon: <Apple size={24} />, label: 'Nutrición' },
     { path: '/profile', icon: <User size={24} />, label: 'Perfil' },
   ];
 
   return (
-    <div className="min-h-screen bg-black text-white pb-20 md:pb-0 md:pl-64">
+    <div className="min-h-screen bg-black text-white pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-64">
       {/* Sidebar Desktop */}
       <aside className="hidden md:flex flex-col w-64 bg-black fixed inset-y-0 left-0 border-r border-white/5 z-50">
         <div className="p-8 pb-4">
@@ -52,7 +60,7 @@ export default function AppLayout() {
         </nav>
         <div className="p-6">
           <button
-            onClick={logout}
+            onClick={handleLogout}
             className="flex items-center gap-3 px-4 py-3 w-full text-left text-red-500 hover:bg-red-500/10 rounded-xl transition font-bold"
           >
             <LogOut size={20} />

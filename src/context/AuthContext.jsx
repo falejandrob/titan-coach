@@ -6,7 +6,7 @@ import {
   signOut,
   onAuthStateChanged
 } from 'firebase/auth';
-import { userRepository } from '../services/firestore/userRepository';
+
 const AuthContext = createContext();
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -16,7 +16,6 @@ export function useAuth() {
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
-  const [hasPlan, setHasPlan] = useState(false);
   const [loading, setLoading] = useState(true);
 
   async function loginWithGoogle() {
@@ -46,27 +45,9 @@ export function AuthProvider({ children }) {
   }
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      try {
-        setCurrentUser(user);
-
-        if (user) {
-          // Verificar si el usuario ya tiene un plan
-          const userProfile = await userRepository.getUserProfile(user.uid);
-          if (userProfile && userProfile.hasPlan) {
-            setHasPlan(true);
-          } else {
-            setHasPlan(false);
-          }
-        } else {
-          setHasPlan(false);
-        }
-      } catch (error) {
-        console.error("Error checking user plan:", error);
-        setHasPlan(false);
-      } finally {
-        setLoading(false);
-      }
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setLoading(false);
     });
 
     return unsubscribe;
@@ -74,8 +55,6 @@ export function AuthProvider({ children }) {
 
   const value = {
     currentUser,
-    hasPlan,
-    setHasPlan, // Exponemos esto para actualizarlo tras el onboarding
     loginWithGoogle,
     logout,
     loading

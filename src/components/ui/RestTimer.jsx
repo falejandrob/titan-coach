@@ -40,10 +40,10 @@ export function RestTimer({ initialSeconds = 90, isActive, onClose }) {
     <AnimatePresence>
       {isActive && (
         <motion.div
-          initial={{ y: 100, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 100, opacity: 0 }}
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm"
+          initial={{ y: 100, x: "-50%", opacity: 0 }}
+          animate={{ y: 0, x: "-50%", opacity: 1 }}
+          exit={{ y: 100, x: "-50%", opacity: 0 }}
+          className="fixed bottom-20 left-1/2 z-50 w-[90%] max-w-sm"
         >
           <div className="bg-black/90 backdrop-blur-xl border border-blue-500/30 shadow-2xl shadow-blue-900/20 rounded-2xl p-4">
             <div className="flex items-center justify-between mb-3">

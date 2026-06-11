@@ -1,13 +1,19 @@
+/* eslint-disable no-unused-vars */
 import React from 'react';
 import { Navigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
+import { useUserProfile } from '../../store/queries/userQueries';
 
 export default function LoginPage() {
-  const { loginWithGoogle, currentUser, loading, hasPlan } = useAuth();
+  const { loginWithGoogle, currentUser, loading } = useAuth();
+  const { data: userProfile, isLoading: profileLoading } = useUserProfile();
   const [error, setError] = React.useState('');
   const [loggingIn, setLoggingIn] = React.useState(false);
 
-  if (loading) {
+  const loadingState = loading || (!!currentUser && profileLoading);
+
+  if (loadingState) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="animate-spin w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full" />
@@ -16,6 +22,7 @@ export default function LoginPage() {
   }
 
   if (currentUser) {
+    const hasPlan = !!userProfile?.hasPlan;
     return <Navigate to={hasPlan ? "/dashboard" : "/onboarding"} replace />;
   }
 
