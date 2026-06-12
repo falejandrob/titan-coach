@@ -158,12 +158,12 @@ export function WorkoutCalendar({ historyData, activeProgram, onLaunchScheduledW
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Calendar Grid Bento */}
       <BentoCard className="lg:col-span-2 p-6 bg-black/40 border-white/5 relative" hover={false}>
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row items-center justify-between mb-6 gap-4 sm:gap-0">
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-center sm:justify-start">
             <CalendarIcon className="text-blue-500 w-5 h-5" />
-            <h3 className="text-lg font-bold text-white">Calendario de Entrenamientos</h3>
+            <h3 className="text-base sm:text-lg font-bold text-white">Calendario de Entrenamientos</h3>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between w-full sm:w-auto gap-3">
             <button 
               onClick={handlePrevMonth}
               className="p-2 text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition cursor-pointer"

@@ -1,23 +1,21 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useDailyFoods, useAddFoodLog, useDeleteFoodLog } from '../store/queries/nutritionQueries';
 import { useUserProfile } from '../store/queries/userQueries';
 import { BentoCard } from '../components/ui/BentoCard';
 import { Button } from '../components/ui/Button';
-import { searchFoods } from '../data/foodDatabase';
 import { useAuth } from '../context/AuthContext';
 import { 
   Apple, Sparkles, Trash2, Plus, Search, 
-  Calendar, Activity, RefreshCw, Eye, TrendingUp
+  Activity, Globe, Loader2, Edit2
 } from 'lucide-react';
-import { useWeightHistory } from '../store/queries/activityQueries';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 export default function NutritionPage() {
   const { currentUser } = useAuth();
   const fileInputRef = useRef(null);
-  const [activeTab, setActiveTab] = useState('diario'); // 'diario' | 'historial'
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchingAPI, setIsSearchingAPI] = useState(false);
+  const [apiResults, setApiResults] = useState([]);
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   
@@ -37,15 +35,6 @@ export default function NutritionPage() {
   const { data: foodLogs = [], isLoading: foodsLoading } = useDailyFoods(selectedDate);
   const addFoodMutation = useAddFoodLog(selectedDate);
   const deleteFoodMutation = useDeleteFoodLog(selectedDate);
-  const { data: weightHistory = [] } = useWeightHistory();
-
-  const weightChartData = React.useMemo(() => {
-    if (!weightHistory || weightHistory.length === 0) return [];
-    return weightHistory.map(entry => ({
-      date: new Date(entry.timestamp).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
-      weight: entry.weight
-    }));
-  }, [weightHistory]);
 
   // Targets from user Profile (or default fallbacks)
   const defaultTargets = { cal: 2000, p: 150, c: 220, f: 65 };
@@ -99,14 +88,16 @@ export default function NutritionPage() {
   };
 
   const handleAddPreset = (food) => {
-    addFoodMutation.mutate({
+    setManualFood({
       name: food.name,
-      cal: food.cal,
-      p: food.p,
-      c: food.c,
-      f: food.f,
-      source: 'database'
+      cal: food.cal || 0,
+      p: food.p || 0,
+      c: food.c || 0,
+      f: food.f || 0
     });
+    setSearchQuery('');
+    setApiResults([]);
+    setIsManualOpen(true);
   };
 
   const handleDeleteFood = (id) => {
@@ -232,11 +223,44 @@ export default function NutritionPage() {
     }
   };
 
-  // Search Results
-  const searchResults = searchQuery.trim() ? searchFoods(searchQuery).slice(0, 5) : [];
+  // Search OpenFoodFacts API (Debounced)
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(async () => {
+      if (searchQuery.trim().length > 2) {
+        setIsSearchingAPI(true);
+        try {
+          const res = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(searchQuery)}&search_simple=1&action=process&json=1&page_size=8`);
+          if (!res.ok) throw new Error('API Error');
+          const data = await res.json();
+          if (data.products) {
+            const parsedResults = data.products
+              .filter(p => p.product_name || p.product_name_es)
+              .map(p => ({
+                id: p._id,
+                name: p.product_name_es || p.product_name || 'Desconocido',
+                cal: Math.round(p.nutriments?.['energy-kcal_100g'] || 0),
+                p: Math.round(p.nutriments?.proteins_100g || 0),
+                c: Math.round(p.nutriments?.carbohydrates_100g || 0),
+                f: Math.round(p.nutriments?.fat_100g || 0),
+                brand: p.brands || ''
+              }));
+            setApiResults(parsedResults);
+          }
+        } catch (err) {
+          console.error("OpenFoodFacts search error:", err);
+        } finally {
+          setIsSearchingAPI(false);
+        }
+      } else {
+        setApiResults([]);
+      }
+    }, 600);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery]);
 
   return (
-    <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6 animate-fadeIn">
       
       {/* Header Banner */}
       <BentoCard className="bg-gradient-to-br from-blue-950/40 to-black border-blue-500/20" hover={false}>
@@ -250,33 +274,13 @@ export default function NutritionPage() {
               Registra tus comidas manualmente o escanea usando Gemini AI
             </p>
           </div>
-          
-          <div className="flex bg-white/5 p-1 rounded-xl border border-white/10">
-            <button 
-              onClick={() => setActiveTab('diario')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'diario' ? 'bg-blue-600 text-white shadow-lg' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              Diario
-            </button>
-            <button 
-              onClick={() => setActiveTab('historial')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'historial' ? 'bg-blue-600 text-white shadow-lg' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              Historial
-            </button>
-          </div>
         </div>
       </BentoCard>
 
-      {activeTab === 'diario' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Main Logs and Preset Search */}
-          <div className="lg:col-span-2 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Main Logs and Preset Search */}
+        <div className="lg:col-span-2 space-y-6">
             
             {/* Search Food Database */}
             <BentoCard hover={false}>
@@ -288,45 +292,56 @@ export default function NutritionPage() {
                 <Search className="absolute left-3.5 top-3.5 text-gray-500" size={18} />
                 <input 
                   type="text"
-                  placeholder="Ej. Pechuga de pollo, Huevo, Manzana..."
+                  placeholder="Ej. Pechuga de pollo, Mercadona..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full bg-white/5 border border-white/10 rounded-xl p-3.5 pl-11 text-white focus:border-blue-500 outline-none"
                 />
+                {isSearchingAPI && (
+                  <Loader2 className="absolute right-3.5 top-3.5 text-blue-500 animate-spin" size={18} />
+                )}
               </div>
 
               {/* Search Results */}
-              {searchResults.length > 0 && (
-                <div className="bg-black/60 border border-white/10 rounded-2xl divide-y divide-white/5 overflow-hidden">
-                  {searchResults.map((food) => (
-                    <div key={food.id} className="flex items-center justify-between p-4 hover:bg-white/[0.02] transition-colors">
+              {apiResults.length > 0 && (
+                <div className="bg-black/60 border border-white/10 rounded-2xl divide-y divide-white/5 overflow-hidden mb-4">
+                  {apiResults.map((food) => (
+                    <div key={food.id} className="flex items-center justify-between p-4 hover:bg-white/[0.02] transition-colors cursor-pointer group" onClick={() => handleAddPreset(food)}>
                       <div>
-                        <p className="font-bold text-sm text-white">{food.name}</p>
-                        <p className="text-xs text-gray-500 mt-1">
-                          {food.cal} kcal • P: {food.p}g • C: {food.c}g • F: {food.f}g
+                        <p className="font-bold text-sm text-white group-hover:text-blue-400 transition-colors">{food.name}</p>
+                        {food.brand && <p className="text-[10px] uppercase text-gray-500 font-bold mb-1">{food.brand}</p>}
+                        <p className="text-xs text-gray-400">
+                          <span className="text-white">{food.cal}</span> kcal • P: <span className="text-white">{food.p}</span>g • C: <span className="text-white">{food.c}</span>g • G: <span className="text-white">{food.f}</span>g <span className="text-gray-600">(x 100g)</span>
                         </p>
                       </div>
-                      <Button 
-                        size="sm"
-                        onClick={() => handleAddPreset(food)}
-                        className="bg-blue-600 hover:bg-blue-500 text-white p-2 rounded-lg"
-                      >
-                        <Plus size={16} />
-                      </Button>
+                      <div className="bg-blue-600/20 text-blue-400 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Edit2 size={16} />
+                      </div>
                     </div>
                   ))}
                 </div>
+              )}
+              {searchQuery.trim().length > 0 && apiResults.length === 0 && !isSearchingAPI && (
+                <p className="text-xs text-gray-500 mt-2 flex items-center gap-1"><Globe size={12}/> No se encontraron resultados globales.</p>
               )}
             </BentoCard>
 
             {/* Daily Foods List */}
             <BentoCard hover={false}>
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                  <Activity className="text-blue-500" size={20} />
-                  Alimentos de Hoy
-                </h2>
-                <div className="flex flex-wrap justify-end gap-2">
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4">
+                <div className="flex items-center gap-3">
+                  <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                    <Activity className="text-blue-500" size={20} />
+                    Diario
+                  </h2>
+                  <input 
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="bg-white/5 border border-white/10 rounded-xl p-1.5 sm:p-2 text-xs font-mono text-white focus:border-blue-500 outline-none cursor-pointer"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <input 
                     type="file"
                     ref={fileInputRef}
@@ -540,86 +555,7 @@ export default function NutritionPage() {
             </BentoCard>
 
           </div>
-
         </div>
-      ) : (
-        /* History View */
-        <div className="space-y-6">
-          <BentoCard hover={false}>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <Calendar className="text-blue-500" size={20} />
-                Historial de Comidas
-              </h2>
-              <input 
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-white/5 border border-white/10 rounded-xl p-2.5 text-xs text-white focus:border-blue-500 outline-none cursor-pointer"
-              />
-            </div>
-
-            <div className="text-center py-12 text-gray-500">
-              <Eye className="mx-auto mb-3 text-blue-500/30 w-10 h-10" />
-              <p className="font-bold text-sm">Visualizando registros para la fecha seleccionada.</p>
-              <p className="text-xs mt-1">Usa el selector para navegar a fechas anteriores y consultar el total de macros.</p>
-            </div>
-          </BentoCard>
-
-          <BentoCard hover={false}>
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <TrendingUp className="text-blue-500" size={20} />
-                Evolución de Peso
-              </h2>
-            </div>
-            
-            {weightChartData.length > 0 ? (
-              <div className="h-64 w-full mt-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={weightChartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" vertical={false} />
-                    <XAxis 
-                      dataKey="date" 
-                      stroke="#6b7280" 
-                      fontSize={12} 
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis 
-                      domain={['auto', 'auto']} 
-                      stroke="#6b7280" 
-                      fontSize={12} 
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(value) => `${value}kg`}
-                    />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#111827', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '0.5rem', color: '#fff' }}
-                      itemStyle={{ color: '#3b82f6', fontWeight: 'bold' }}
-                    />
-                    <Line 
-                      type="monotone" 
-                      dataKey="weight" 
-                      stroke="#3b82f6" 
-                      strokeWidth={3}
-                      dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4, stroke: '#000' }}
-                      activeDot={{ r: 6, strokeWidth: 0 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="text-center py-12 text-gray-500">
-                <TrendingUp className="mx-auto mb-3 text-blue-500/30 w-10 h-10" />
-                <p className="font-bold text-sm">No hay registros de peso.</p>
-                <p className="text-xs mt-1">Actualiza tu peso en tu Perfil para ver la evolución.</p>
-              </div>
-            )}
-          </BentoCard>
-        </div>
-      )}
-
-    </div>
+      </div>
   );
 }

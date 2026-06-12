@@ -2,7 +2,7 @@
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { LayoutDashboard, User, LogOut, Apple, Camera } from 'lucide-react';
+import { LayoutDashboard, User, LogOut, Apple, Camera, TrendingUp } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { ScannerOverlay } from '../ui/ScannerOverlay';
 
@@ -20,6 +20,7 @@ export default function AppLayout() {
 
   const navItems = [
     { path: '/dashboard', icon: <LayoutDashboard size={24} />, label: 'Plan' },
+    { path: '/progress', icon: <TrendingUp size={24} />, label: 'Progreso' },
     { path: '/nutrition', icon: <Apple size={24} />, label: 'Nutrición' },
     { path: '/profile', icon: <User size={24} />, label: 'Perfil' },
   ];
@@ -84,13 +85,21 @@ export default function AppLayout() {
       </aside>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-black/80 backdrop-blur-2xl border-t border-white/10 flex justify-around items-end px-2 pb-[max(env(safe-area-inset-bottom),16px)] h-20 z-50">
-        <Link to="/dashboard" className="relative flex flex-col items-center justify-center gap-1 p-2 w-16 mb-1">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-black/80 backdrop-blur-2xl border-t border-white/10 flex justify-around items-end px-1 pb-[max(env(safe-area-inset-bottom),16px)] h-20 z-50">
+        <Link to="/dashboard" className="relative flex flex-col items-center justify-center gap-1 p-2 w-14 mb-1">
           {location.pathname.startsWith('/dashboard') && (
             <motion.div layoutId="activeMobileTab" className="absolute inset-0 bg-white/10 rounded-xl" />
           )}
           <LayoutDashboard size={22} className={`relative z-10 ${location.pathname.startsWith('/dashboard') ? 'text-blue-400' : 'text-gray-500'}`} />
-          <span className={`relative z-10 text-[10px] font-bold ${location.pathname.startsWith('/dashboard') ? 'text-white' : 'text-gray-500'}`}>Plan</span>
+          <span className={`relative z-10 text-[9px] font-bold ${location.pathname.startsWith('/dashboard') ? 'text-white' : 'text-gray-500'}`}>Plan</span>
+        </Link>
+
+        <Link to="/progress" className="relative flex flex-col items-center justify-center gap-1 p-2 w-14 mb-1">
+          {location.pathname.startsWith('/progress') && (
+            <motion.div layoutId="activeMobileTab" className="absolute inset-0 bg-white/10 rounded-xl" />
+          )}
+          <TrendingUp size={22} className={`relative z-10 ${location.pathname.startsWith('/progress') ? 'text-blue-400' : 'text-gray-500'}`} />
+          <span className={`relative z-10 text-[9px] font-bold ${location.pathname.startsWith('/progress') ? 'text-white' : 'text-gray-500'}`}>Progreso</span>
         </Link>
 
         {/* Central Camera FAB */}
@@ -103,20 +112,20 @@ export default function AppLayout() {
           </button>
         </div>
 
-        <Link to="/nutrition" className="relative flex flex-col items-center justify-center gap-1 p-2 w-16 mb-1">
+        <Link to="/nutrition" className="relative flex flex-col items-center justify-center gap-1 p-2 w-14 mb-1">
           {location.pathname.startsWith('/nutrition') && (
             <motion.div layoutId="activeMobileTab" className="absolute inset-0 bg-white/10 rounded-xl" />
           )}
           <Apple size={22} className={`relative z-10 ${location.pathname.startsWith('/nutrition') ? 'text-blue-400' : 'text-gray-500'}`} />
-          <span className={`relative z-10 text-[10px] font-bold ${location.pathname.startsWith('/nutrition') ? 'text-white' : 'text-gray-500'}`}>Nutrición</span>
+          <span className={`relative z-10 text-[9px] font-bold ${location.pathname.startsWith('/nutrition') ? 'text-white' : 'text-gray-500'}`}>Nutrición</span>
         </Link>
 
-        <Link to="/profile" className="relative flex flex-col items-center justify-center gap-1 p-2 w-16 mb-1">
+        <Link to="/profile" className="relative flex flex-col items-center justify-center gap-1 p-2 w-14 mb-1">
           {location.pathname.startsWith('/profile') && (
             <motion.div layoutId="activeMobileTab" className="absolute inset-0 bg-white/10 rounded-xl" />
           )}
           <User size={22} className={`relative z-10 ${location.pathname.startsWith('/profile') ? 'text-blue-400' : 'text-gray-500'}`} />
-          <span className={`relative z-10 text-[10px] font-bold ${location.pathname.startsWith('/profile') ? 'text-white' : 'text-gray-500'}`}>Perfil</span>
+          <span className={`relative z-10 text-[9px] font-bold ${location.pathname.startsWith('/profile') ? 'text-white' : 'text-gray-500'}`}>Perfil</span>
         </Link>
       </nav>
 

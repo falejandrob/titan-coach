@@ -11,6 +11,7 @@ const LoginPage = lazy(() => import('../features/auth/LoginPage'));
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 const NutritionPage = lazy(() => import('../pages/NutritionPage'));
+const ProgressPage = lazy(() => import('../pages/ProgressPage'));
 const OnboardingForm = lazy(() => import('../features/onboarding/OnboardingForm'));
 
 // Componente para manejar el estado de carga de las vistas lazy
@@ -85,6 +86,14 @@ export const router = createBrowserRouter([
         element: (
           <SuspenseWrapper>
             <DashboardPage />
+          </SuspenseWrapper>
+        )
+      },
+      { 
+        path: 'progress', 
+        element: (
+          <SuspenseWrapper>
+            <ProgressPage />
           </SuspenseWrapper>
         )
       },
