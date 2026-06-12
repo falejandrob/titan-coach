@@ -4,7 +4,6 @@ import {
   calculateTDEE,
   calculateBMI,
   getBMICategory,
-  calculateBodyFatNavy,
   calculateTargetMacros,
   generateProfileMetrics
 } from './bodyMetrics';

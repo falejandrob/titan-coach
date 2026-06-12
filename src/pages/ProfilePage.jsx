@@ -1,4 +1,5 @@
 /* eslint-disable no-unused-vars */
+/* eslint-disable react-hooks/set-state-in-effect */
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useUserProfile, useUpdateUser } from '../store/queries/userQueries';
@@ -91,6 +92,13 @@ export default function ProfilePage() {
   const handleSave = () => {
     const newErrors = {};
 
+    const weightNum = Number(formData.weight);
+    if (!formData.weight) {
+      newErrors.weight = 'El peso es obligatorio';
+    } else if (isNaN(weightNum) || weightNum < 30 || weightNum > 300) {
+      newErrors.weight = 'El peso debe estar entre 30 y 300 kg';
+    }
+
     const heightNum = Number(formData.height);
     if (!formData.height) {
       newErrors.height = 'La altura es obligatoria';
@@ -112,10 +120,14 @@ export default function ProfilePage() {
 
     setErrors({});
 
+    const oldWeight = userData?.profile?.weight ? Number(userData.profile.weight) : null;
+    const newWeight = formData.weight ? Number(formData.weight) : null;
+    const weightChanged = newWeight && (oldWeight !== newWeight || !oldWeight);
+
     const dataToSave = {
       ...userData?.profile,
       ...formData,
-      weight: userData?.profile?.weight, // keep existing weight
+      weight: Number(formData.weight),
       height: Number(formData.height),
       age: Number(formData.age),
       waistCircumference: formData.waistCircumference ? Number(formData.waistCircumference) : null,
@@ -133,6 +145,9 @@ export default function ProfilePage() {
     }, {
       onSuccess: () => {
         setIsEditing(false);
+        if (weightChanged) {
+          saveWeightHistory.mutate({ weight: newWeight });
+        }
       },
       onError: () => {
         alert('Error al actualizar el perfil');
@@ -182,7 +197,7 @@ export default function ProfilePage() {
 
   // Real-time body metrics calculation
   const currentMetrics = useMemo(() => {
-    const baseData = isEditing ? { ...formData, weight: userData?.profile?.weight } : (userData?.profile || {});
+    const baseData = isEditing ? { ...formData, weight: Number(formData.weight) } : (userData?.profile || {});
     return generateProfileMetrics(baseData);
   }, [isEditing, formData, userData?.profile]);
 
@@ -355,6 +370,7 @@ export default function ProfilePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
+              <PhysicalDataCard icon={<Scale className="w-5 h-5" />} label="Peso" value={formData.weight} unit="kg" name="weight" onChange={handleInputChange} disabled={!isEditing} color="text-blue-400" error={errors.weight} />
               <PhysicalDataCard icon={<Ruler className="w-5 h-5" />} label="Altura" value={formData.height} unit="cm" name="height" onChange={handleInputChange} disabled={!isEditing} color="text-emerald-400" error={errors.height} />
               <PhysicalDataCard icon={<Calendar className="w-5 h-5" />} label="Edad" value={formData.age} unit="años" name="age" onChange={handleInputChange} disabled={!isEditing} color="text-purple-400" error={errors.age} />
               

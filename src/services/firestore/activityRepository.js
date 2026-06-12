@@ -1,4 +1,4 @@
-import { doc, setDoc, updateDoc, deleteField, collection, query, where, getDocs, deleteDoc, orderBy } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteField, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
 export const activityRepository = {
@@ -33,22 +33,24 @@ export const activityRepository = {
     if (!userId) throw new Error("Missing userId");
     const q = query(
       collection(db, 'workouts_history'),
-      where('userId', '==', userId),
-      orderBy('timestamp', 'desc')
+      where('userId', '==', userId)
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(docSnap => docSnap.data());
+    return snapshot.docs
+      .map(docSnap => docSnap.data())
+      .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
   },
   
   getWeightHistory: async (userId) => {
     if (!userId) throw new Error("Missing userId");
     const q = query(
       collection(db, 'weight_history'),
-      where('userId', '==', userId),
-      orderBy('timestamp', 'asc')
+      where('userId', '==', userId)
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(docSnap => docSnap.data());
+    return snapshot.docs
+      .map(docSnap => docSnap.data())
+      .sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
   },
   
   saveWeightHistory: async (userId, weight) => {

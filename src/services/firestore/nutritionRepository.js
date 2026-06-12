@@ -41,5 +41,14 @@ export const nutritionRepository = {
     const docRef = doc(db, 'food_logs', foodId);
     await deleteDoc(docRef);
     return foodId;
+  },
+
+  updateFoodLog: async (userId, foodId, foodData) => {
+    if (!userId) throw new Error("Missing userId");
+    if (!foodId) throw new Error("Missing foodId");
+    
+    const docRef = doc(db, 'food_logs', foodId);
+    await setDoc(docRef, foodData, { merge: true });
+    return { id: foodId, ...foodData };
   }
 };

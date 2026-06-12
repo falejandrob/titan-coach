@@ -20,6 +20,14 @@ vi.mock('../../store/queries/userQueries', () => ({
   useCreateUser: () => mockCreateUser
 }));
 
+const mockSaveWeightHistoryMutate = vi.fn();
+vi.mock('../../store/queries/activityQueries', () => ({
+  useSaveWeightHistory: () => ({
+    mutate: mockSaveWeightHistoryMutate,
+    isPending: false
+  })
+}));
+
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
     currentUser: mockCurrentUser
@@ -39,6 +47,7 @@ describe('OnboardingForm Component', () => {
     mockCurrentUser = { uid: 'test-uid', displayName: 'Juan' };
     mockMutate.mockReset();
     mockNavigate.mockReset();
+    mockSaveWeightHistoryMutate.mockReset();
   });
 
   it('renders loading state when profile is loading', () => {
@@ -79,13 +88,13 @@ describe('OnboardingForm Component', () => {
     
     fireEvent.submit(form);
 
-    expect(screen.getByText('La edad debe estar entre 13 y 100 años')).toBeInTheDocument();
+    expect(screen.getByText('La edad debe estar entre 13 y 100')).toBeInTheDocument();
 
     // Fill invalid age (too old)
     fireEvent.change(ageInput, { target: { value: '101' } });
     fireEvent.submit(form);
 
-    expect(screen.getByText('La edad debe estar entre 13 y 100 años')).toBeInTheDocument();
+    expect(screen.getByText('La edad debe estar entre 13 y 100')).toBeInTheDocument();
 
     // Fill valid age and click Continue
     fireEvent.change(ageInput, { target: { value: '25' } });
@@ -93,8 +102,8 @@ describe('OnboardingForm Component', () => {
     fireEvent.click(continueBtn);
 
     // Should transition to Step 2
-    expect(screen.queryByText('Paso 1 de 2')).not.toBeInTheDocument();
-    expect(screen.getByText('Paso 2 de 2')).toBeInTheDocument();
+    expect(screen.queryByText('Paso 1 de 4')).not.toBeInTheDocument();
+    expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('0.0')).toBeInTheDocument(); // Peso input
     expect(screen.getByPlaceholderText('Ej. 175')).toBeInTheDocument(); // Altura input
   });
@@ -136,14 +145,14 @@ describe('OnboardingForm Component', () => {
     const backBtn = screen.getByRole('button', { name: /Atrás/i });
     fireEvent.click(backBtn);
 
-    expect(screen.getByText('Paso 1 de 2')).toBeInTheDocument();
+    expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument();
     // Verify fields are retained
     expect(screen.getByPlaceholderText('Tu nombre')).toHaveValue('Juan Carlos');
     expect(screen.getByPlaceholderText('Ej. 25')).toHaveValue(25);
   });
 
   it('submits form with valid data and calls createUser.mutate', () => {
-    const { container } = render(<OnboardingForm />);
+    render(<OnboardingForm />);
 
     // Fill Step 1
     const nameInput = screen.getByPlaceholderText('Tu nombre');
@@ -158,34 +167,48 @@ describe('OnboardingForm Component', () => {
     const heightInput = screen.getByPlaceholderText('Ej. 175');
     fireEvent.change(weightInput, { target: { value: '82.5' } });
     fireEvent.change(heightInput, { target: { value: '178' } });
+    fireEvent.click(continueBtn);
 
-    // Submit form
-    const form = container.querySelector('form');
-    fireEvent.submit(form);
+    // Fill Step 3
+    fireEvent.click(screen.getByRole('button', { name: /Continuar/i }));
+
+    // Fill Step 4
+    fireEvent.click(screen.getByRole('button', { name: /Comenzar/i }));
 
     // Verify mutate call
     expect(mockMutate).toHaveBeenCalledTimes(1);
     expect(mockMutate).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         userId: 'test-uid',
-        data: {
-          profile: {
+        data: expect.objectContaining({
+          profile: expect.objectContaining({
             name: 'Juan Carlos',
             age: 30,
             gender: 'male',
             weight: 82.5,
-            height: 178
-          },
+            height: 178,
+            activityLevel: 'sedentary',
+            fitnessGoal: 'lose_fat'
+          }),
           hasPlan: true
-        }
-      },
+        })
+      }),
       expect.any(Object)
     );
 
-    // Trigger onSuccess to verify navigation
+    // Trigger onSuccess to verify weight history and navigation
     const mutateArgs = mockMutate.mock.calls[0];
     const options = mutateArgs[1];
     options.onSuccess();
+
+    expect(mockSaveWeightHistoryMutate).toHaveBeenCalledWith(
+      { weight: 82.5 },
+      expect.any(Object)
+    );
+
+    const weightHistoryArgs = mockSaveWeightHistoryMutate.mock.calls[0];
+    const weightHistoryOptions = weightHistoryArgs[1];
+    weightHistoryOptions.onSuccess();
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard');

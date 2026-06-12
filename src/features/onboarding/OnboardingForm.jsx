@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCreateUser, useUserProfile } from '../../store/queries/userQueries';
+import { useSaveWeightHistory } from '../../store/queries/activityQueries';
 import { BentoCard } from '../../components/ui/BentoCard';
 import { Button } from '../../components/ui/Button';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,6 +14,7 @@ export default function OnboardingForm() {
   const { currentUser } = useAuth();
   const { data: userProfile, isLoading: profileLoading } = useUserProfile();
   const createUser = useCreateUser();
+  const saveWeightHistory = useSaveWeightHistory();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(1);
@@ -111,7 +113,14 @@ export default function OnboardingForm() {
 
     createUser.mutate({ userId: currentUser.uid, data: fullUserProfile }, {
       onSuccess: () => {
-        navigate('/dashboard');
+        saveWeightHistory.mutate({ weight: dataToSave.weight }, {
+          onSuccess: () => {
+            navigate('/dashboard');
+          },
+          onError: () => {
+            navigate('/dashboard');
+          }
+        });
       }
     });
   };

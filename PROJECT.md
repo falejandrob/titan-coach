@@ -1,4 +1,4 @@
-# Project: Titan Coach v2.0 Refinement, Testing & Optimization
+# Project: Titan Coach v2.0 - Firebase, Weight History, Nutrition Diary, & OpenFoodFacts API
 
 ## Architecture
 - **Data Flow**: Component -> TanStack Query Hook (User / Activity queries) -> Repository (userRepository / activityRepository) -> Firebase Firestore / Google Fit.
@@ -9,27 +9,31 @@
 ## Code Layout
 - UI Components: `/src/components/ui/` (`BentoCard.jsx`, `Button.jsx`, `RestTimer.jsx`, `WorkoutCalendar.jsx`)
 - Feature Pages: `/src/features/` (`auth/LoginPage.jsx`, `onboarding/OnboardingForm.jsx`, `workout/workoutHelpers.js`)
-- Pages: `/src/pages/` (`DashboardPage.jsx`, `ProfilePage.jsx`)
-- Firestore Repositories: `/src/services/firestore/` (`userRepository.js`, `activityRepository.js`)
-- Store & Hooks: `/src/store/` (`useUserStore.js`, `queries/userQueries.js`, `queries/activityQueries.js`)
+- Pages: `/src/pages/` (`DashboardPage.jsx`, `ProfilePage.jsx`, `ProgressPage.jsx`, `NutritionPage.jsx`)
+- Firestore Repositories: `/src/services/firestore/` (`userRepository.js`, `activityRepository.js`, `nutritionRepository.js`)
+- Store & Hooks: `/src/store/` (`useUserStore.js`, `queries/userQueries.js`, `queries/activityQueries.js`, `queries/nutritionQueries.js`)
 
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|---|---|-------------|--------|
-| 1 | Codebase Exploration & Audit | Explore codebase for direct Firestore calls, ESLint warnings, Framer Motion animations, missing tests, and unhandled promises. | None | DONE |
-| 2 | Code Refactoring & Compliance | Resolve all direct Firestore calls in pages, split Zustand/React Query state, fix unhandled promises and ESLint warnings. | 1 | DONE |
-| 3 | Testing Expansion (Unit/Component) | Build Vitest coverage for helpers, components (`WorkoutCalendar`, `BentoCard`, `OnboardingForm`), Zustand store, and TanStack hooks. | 2 | DONE |
-| 4 | UI & Animation Polish | Optimize Framer Motion transitions, responsive layouts, OLED styling, and safe-area adjustments (`pb-safe`). | 2 | DONE |
-| 5 | E2E Testing (Dual Track) | Establish requirement-driven E2E tests covering features, boundary cases, pairwise interactions, and workloads. | 3 | DONE |
-| 6 | Forensic Audit & Final Sign-off | Run Forensic Auditor and Challenger tests to verify implementation integrity and test success. | 4, 5 | DONE |
+| 1 | Exploration & Code Audit | Explore codebase, find weight history, nutrition adding/listing, and OpenFoodFacts search code. Verify existing Firebase rules, repositories, and hooks. | None | DONE |
+| 2 | Weight History Fix | Implement Firebase and query hook fix to save weight progression and render it immediately in ProgressPage.jsx. | 1 | DONE |
+| 3 | Nutrition Diary Food Editing | Add pencil icon to diary foods, open edit modal, and save updated quantities/macros to Firebase without duplicating entries. | 1 | IN_PROGRESS |
+| 4 | OpenFoodFacts API v3 Upgrade | Migrate OpenFoodFacts API requests in NutritionPage.jsx to v3 or latest stable JSON API. | 1 | IN_PROGRESS |
+| 5 | E2E Testing & Adversarial Hardening | Implement a 4-tier E2E test suite (Tiers 1-4) and White-Box Tier 5 Adversarial tests to verify implementation coverage and robustness. | 2, 3, 4 | PLANNED |
+| 6 | Forensic Audit | Execute Forensic Auditor checks to ensure genuine code correctness and zero integrity violations. | 5 | PLANNED |
 
 ## Interface Contracts
 ### UI ↔ Queries/Hooks
 - `useUserProfile()` -> Custom Hook for retrieving user data.
 - `useUpdateUserProfile()` -> Custom Hook for updating user data.
-- `useUserStore()` -> Zustand hooks for synchronous state (e.g. current UI state, onboarding step, hydration).
+- `useWeightHistory()` -> Custom Hook for weight history logs.
+- `useAddWeightEntry()` -> Custom Hook to add new weight log.
+- `useUpdateDiaryFood()` -> Custom Hook to edit a registered food entry.
+- `useUserStore()` -> Zustand hooks for synchronous state.
 
 ### Queries ↔ Repositories
 - `userRepository.getUserProfile(uid)` -> Promise resolving to user profile document.
-- `userRepository.updateUserProfile(uid, data)` -> Promise resolving when profile is updated.
-- `activityRepository.getUserActivities(uid)` -> Promise resolving to activities log list.
+- `activityRepository.addWeightEntry(uid, weight)` -> Promise resolving when weight is added.
+- `activityRepository.getWeightHistory(uid)` -> Promise resolving to list of weight history logs.
+- `nutritionRepository.updateDiaryFood(uid, foodId, updatedData)` -> Promise updating registered food entry.

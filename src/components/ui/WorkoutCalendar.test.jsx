@@ -83,13 +83,13 @@ describe('WorkoutCalendar Component', () => {
 
     const todayDayStr = String(new Date().getDate());
     const dayButtons = screen.getAllByRole('button');
-    const todayButton = dayButtons.find(b => b.textContent === todayDayStr && b.className.includes('aspect-square'));
+    const todayButton = dayButtons.find(b => b.textContent === todayDayStr && b.className.includes('aspect'));
     
     expect(todayButton).toBeInTheDocument();
 
     // Click on another day to make today unselected (so the dot shows)
     const otherDay = new Date().getDate() === 1 ? '2' : '1';
-    const otherButton = dayButtons.find(b => b.textContent === otherDay && b.className.includes('aspect-square'));
+    const otherButton = dayButtons.find(b => b.textContent === otherDay && b.className.includes('aspect'));
     if (otherButton) {
       fireEvent.click(otherButton);
     }
@@ -104,7 +104,7 @@ describe('WorkoutCalendar Component', () => {
       <WorkoutCalendar historyData={[]} activeProgram={mockActiveProgram} />
     );
 
-    const dayButtons = screen.getAllByRole('button').filter(b => b.className.includes('aspect-square'));
+    const dayButtons = screen.getAllByRole('button').filter(b => b.className.includes('aspect'));
     const scheduledButton = dayButtons.find(b => b.className.includes('text-purple-400'));
     expect(scheduledButton).toBeInTheDocument();
     
@@ -167,7 +167,7 @@ describe('WorkoutCalendar Component', () => {
     );
 
     const scheduledButton = screen.getAllByRole('button')
-      .filter(b => b.className.includes('aspect-square'))
+      .filter(b => b.className.includes('aspect'))
       .find(b => b.className.includes('text-purple-400'));
 
     if (scheduledButton) {

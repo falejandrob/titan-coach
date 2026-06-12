@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useDailyFoods, useAddFoodLog, useDeleteFoodLog } from '../store/queries/nutritionQueries';
+import { useDailyFoods, useAddFoodLog, useDeleteFoodLog, useUpdateFoodLog, useOpenFoodFactsSearch } from '../store/queries/nutritionQueries';
 import { useUserProfile } from '../store/queries/userQueries';
 import { BentoCard } from '../components/ui/BentoCard';
 import { Button } from '../components/ui/Button';
@@ -14,8 +14,8 @@ export default function NutritionPage() {
   const fileInputRef = useRef(null);
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isSearchingAPI, setIsSearchingAPI] = useState(false);
-  const [apiResults, setApiResults] = useState([]);
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [editingFoodId, setEditingFoodId] = useState(null);
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   
@@ -35,6 +35,19 @@ export default function NutritionPage() {
   const { data: foodLogs = [], isLoading: foodsLoading } = useDailyFoods(selectedDate);
   const addFoodMutation = useAddFoodLog(selectedDate);
   const deleteFoodMutation = useDeleteFoodLog(selectedDate);
+  const updateFoodMutation = useUpdateFoodLog(selectedDate);
+
+  // Debounced search query effect
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 600);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
+  // OpenFoodFacts search integration
+  const { data: searchResults, isFetching: isSearchingAPI } = useOpenFoodFactsSearch(debouncedSearchQuery);
+  const apiResults = searchQuery.trim().length > 2 ? (searchResults || []) : [];
 
   // Targets from user Profile (or default fallbacks)
   const defaultTargets = { cal: 2000, p: 150, c: 220, f: 65 };
@@ -58,33 +71,52 @@ export default function NutritionPage() {
     }
   };
 
+  const handleCloseForm = () => {
+    setManualFood({ name: '', cal: '', p: '', c: '', f: '' });
+    setEditingFoodId(null);
+    setErrors({});
+    setIsManualOpen(false);
+  };
+
   const handleSaveManual = (e) => {
     e.preventDefault();
     const newErrors = {};
     if (!manualFood.name.trim()) newErrors.name = 'El nombre es obligatorio';
-    if (!manualFood.cal || Number(manualFood.cal) <= 0) newErrors.cal = 'Calorías deben ser mayores a 0';
-    if (!manualFood.p || Number(manualFood.p) < 0) newErrors.p = 'Proteína no puede ser negativa';
-    if (!manualFood.c || Number(manualFood.c) < 0) newErrors.c = 'Carbohidratos no pueden ser negativos';
-    if (!manualFood.f || Number(manualFood.f) < 0) newErrors.f = 'Grasas no pueden ser negativas';
+    if (manualFood.cal === '' || Number(manualFood.cal) <= 0) newErrors.cal = 'Calorías deben ser mayores a 0';
+    if (manualFood.p === '' || Number(manualFood.p) < 0) newErrors.p = 'Proteína no puede ser negativa';
+    if (manualFood.c === '' || Number(manualFood.c) < 0) newErrors.c = 'Carbohidratos no pueden ser negativos';
+    if (manualFood.f === '' || Number(manualFood.f) < 0) newErrors.f = 'Grasas no pueden ser negativas';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
     }
 
-    addFoodMutation.mutate({
+    const foodPayload = {
       name: manualFood.name,
       cal: Number(manualFood.cal),
       p: Number(manualFood.p),
       c: Number(manualFood.c),
       f: Number(manualFood.f),
       source: 'manual'
-    }, {
-      onSuccess: () => {
-        setManualFood({ name: '', cal: '', p: '', c: '', f: '' });
-        setIsManualOpen(false);
-      }
-    });
+    };
+
+    if (editingFoodId) {
+      updateFoodMutation.mutate({
+        foodId: editingFoodId,
+        foodData: foodPayload
+      }, {
+        onSuccess: () => {
+          handleCloseForm();
+        }
+      });
+    } else {
+      addFoodMutation.mutate(foodPayload, {
+        onSuccess: () => {
+          handleCloseForm();
+        }
+      });
+    }
   };
 
   const handleAddPreset = (food) => {
@@ -96,7 +128,20 @@ export default function NutritionPage() {
       f: food.f || 0
     });
     setSearchQuery('');
-    setApiResults([]);
+    setEditingFoodId(null);
+    setIsManualOpen(true);
+  };
+
+  const handleEditFood = (food) => {
+    setManualFood({
+      name: food.name,
+      cal: food.cal,
+      p: food.p,
+      c: food.c,
+      f: food.f
+    });
+    setEditingFoodId(food.id);
+    setErrors({});
     setIsManualOpen(true);
   };
 
@@ -120,6 +165,7 @@ export default function NutritionPage() {
         c: 18,
         f: 25
       });
+      setEditingFoodId(null);
       setIsManualOpen(true);
     }, 50);
   };
@@ -206,6 +252,7 @@ export default function NutritionPage() {
             c: data.carbs || '',
             f: data.fat || ''
           });
+          setEditingFoodId(null);
           setIsManualOpen(true);
         } catch (error) {
           console.error('Error during AI analysis:', error);
@@ -223,41 +270,6 @@ export default function NutritionPage() {
     }
   };
 
-  // Search OpenFoodFacts API (Debounced)
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(async () => {
-      if (searchQuery.trim().length > 2) {
-        setIsSearchingAPI(true);
-        try {
-          const res = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(searchQuery)}&search_simple=1&action=process&json=1&page_size=8`);
-          if (!res.ok) throw new Error('API Error');
-          const data = await res.json();
-          if (data.products) {
-            const parsedResults = data.products
-              .filter(p => p.product_name || p.product_name_es)
-              .map(p => ({
-                id: p._id,
-                name: p.product_name_es || p.product_name || 'Desconocido',
-                cal: Math.round(p.nutriments?.['energy-kcal_100g'] || 0),
-                p: Math.round(p.nutriments?.proteins_100g || 0),
-                c: Math.round(p.nutriments?.carbohydrates_100g || 0),
-                f: Math.round(p.nutriments?.fat_100g || 0),
-                brand: p.brands || ''
-              }));
-            setApiResults(parsedResults);
-          }
-        } catch (err) {
-          console.error("OpenFoodFacts search error:", err);
-        } finally {
-          setIsSearchingAPI(false);
-        }
-      } else {
-        setApiResults([]);
-      }
-    }, 600);
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [searchQuery]);
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6 animate-fadeIn">
@@ -361,7 +373,13 @@ export default function NutritionPage() {
                   </Button>
                   <Button 
                     size="sm"
-                    onClick={() => setIsManualOpen(prev => !prev)}
+                    onClick={() => {
+                      if (isManualOpen) {
+                        handleCloseForm();
+                      } else {
+                        setIsManualOpen(true);
+                      }
+                    }}
                   >
                     Entrada Manual
                   </Button>
@@ -371,7 +389,9 @@ export default function NutritionPage() {
               {/* Manual Logging Form */}
               {isManualOpen && (
                 <form onSubmit={handleSaveManual} className="bg-white/[0.02] border border-white/5 rounded-2xl p-4 sm:p-5 mb-6 space-y-4">
-                  <h3 className="text-sm font-bold text-white">Ingreso de Alimento Manual</h3>
+                  <h3 className="text-sm font-bold text-white">
+                    {editingFoodId ? 'Editar Alimento' : 'Ingreso de Alimento Manual'}
+                  </h3>
                   <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     <div className="col-span-2 space-y-1">
                       <input 
@@ -434,7 +454,7 @@ export default function NutritionPage() {
                       variant="secondary" 
                       size="sm"
                       type="button"
-                      onClick={() => setIsManualOpen(false)}
+                      onClick={handleCloseForm}
                     >
                       Cancelar
                     </Button>
@@ -443,7 +463,7 @@ export default function NutritionPage() {
                       type="submit"
                       className="bg-blue-600 hover:bg-blue-500 text-white font-bold"
                     >
-                      Guardar Alimento
+                      {editingFoodId ? 'Guardar Cambios' : 'Guardar Alimento'}
                     </Button>
                   </div>
                 </form>
@@ -468,12 +488,20 @@ export default function NutritionPage() {
                           {item.cal} kcal • P: {item.p}g • C: {item.c}g • F: {item.f}g
                         </p>
                       </div>
-                      <button 
-                        onClick={() => handleDeleteFood(item.id)}
-                        className="p-2 text-gray-500 hover:text-red-400 transition hover:bg-white/5 rounded-lg cursor-pointer"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button 
+                          onClick={() => handleEditFood(item)}
+                          className="p-2 text-gray-400 hover:text-blue-400 transition hover:bg-white/5 rounded-lg cursor-pointer"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button 
+                          onClick={() => handleDeleteFood(item.id)}
+                          className="p-2 text-gray-500 hover:text-red-400 transition hover:bg-white/5 rounded-lg cursor-pointer"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
