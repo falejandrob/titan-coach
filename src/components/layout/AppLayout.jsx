@@ -2,8 +2,9 @@
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { LayoutDashboard, User, LogOut, Apple } from 'lucide-react';
+import { LayoutDashboard, User, LogOut, Apple, Camera } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { ScannerOverlay } from '../ui/ScannerOverlay';
 
 export default function AppLayout() {
   const { logout } = useAuth();
@@ -15,6 +16,7 @@ export default function AppLayout() {
     }
   };
   const location = useLocation();
+  const [isScannerOpen, setIsScannerOpen] = React.useState(false);
 
   const navItems = [
     { path: '/dashboard', icon: <LayoutDashboard size={24} />, label: 'Plan' },
@@ -58,6 +60,18 @@ export default function AppLayout() {
             );
           })}
         </nav>
+        
+        {/* Desktop Scanner FAB */}
+        <div className="px-6 py-4">
+          <button
+            onClick={() => setIsScannerOpen(true)}
+            className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl py-4 flex flex-col items-center justify-center gap-2 shadow-[0_0_20px_rgba(59,130,246,0.3)] transition-all cursor-pointer hover:shadow-[0_0_25px_rgba(59,130,246,0.5)] active:scale-95"
+          >
+            <Camera size={28} />
+            <span className="font-bold text-sm tracking-wide">Escanear Comida</span>
+          </button>
+        </div>
+
         <div className="p-6">
           <button
             onClick={handleLogout}
@@ -70,32 +84,44 @@ export default function AppLayout() {
       </aside>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-black/80 backdrop-blur-2xl border-t border-white/10 flex justify-around items-center p-2 pb-[max(env(safe-area-inset-bottom),16px)] z-50">
-        {navItems.map((item) => {
-          const isActive = location.pathname.startsWith(item.path);
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className="relative flex flex-col items-center justify-center gap-1 p-3 w-20 h-16"
-            >
-              {isActive && (
-                <motion.div 
-                  layoutId="activeMobileTab"
-                  className="absolute inset-0 bg-white/10 rounded-xl"
-                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                />
-              )}
-              <div className={`relative z-10 ${isActive ? 'text-blue-400' : 'text-gray-500'}`}>
-                {item.icon}
-              </div>
-              <span className={`relative z-10 text-[10px] font-bold mt-1 ${isActive ? 'text-white' : 'text-gray-500'}`}>
-                {item.label}
-              </span>
-            </Link>
-          );
-        })}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-black/80 backdrop-blur-2xl border-t border-white/10 flex justify-around items-end px-2 pb-[max(env(safe-area-inset-bottom),16px)] h-20 z-50">
+        <Link to="/dashboard" className="relative flex flex-col items-center justify-center gap-1 p-2 w-16 mb-1">
+          {location.pathname.startsWith('/dashboard') && (
+            <motion.div layoutId="activeMobileTab" className="absolute inset-0 bg-white/10 rounded-xl" />
+          )}
+          <LayoutDashboard size={22} className={`relative z-10 ${location.pathname.startsWith('/dashboard') ? 'text-blue-400' : 'text-gray-500'}`} />
+          <span className={`relative z-10 text-[10px] font-bold ${location.pathname.startsWith('/dashboard') ? 'text-white' : 'text-gray-500'}`}>Plan</span>
+        </Link>
+
+        {/* Central Camera FAB */}
+        <div className="relative -top-6">
+          <button 
+            onClick={() => setIsScannerOpen(true)}
+            className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center text-white shadow-[0_8px_30px_rgba(59,130,246,0.5)] border-4 border-black transition-transform active:scale-90"
+          >
+            <Camera size={28} />
+          </button>
+        </div>
+
+        <Link to="/nutrition" className="relative flex flex-col items-center justify-center gap-1 p-2 w-16 mb-1">
+          {location.pathname.startsWith('/nutrition') && (
+            <motion.div layoutId="activeMobileTab" className="absolute inset-0 bg-white/10 rounded-xl" />
+          )}
+          <Apple size={22} className={`relative z-10 ${location.pathname.startsWith('/nutrition') ? 'text-blue-400' : 'text-gray-500'}`} />
+          <span className={`relative z-10 text-[10px] font-bold ${location.pathname.startsWith('/nutrition') ? 'text-white' : 'text-gray-500'}`}>Nutrición</span>
+        </Link>
+
+        <Link to="/profile" className="relative flex flex-col items-center justify-center gap-1 p-2 w-16 mb-1">
+          {location.pathname.startsWith('/profile') && (
+            <motion.div layoutId="activeMobileTab" className="absolute inset-0 bg-white/10 rounded-xl" />
+          )}
+          <User size={22} className={`relative z-10 ${location.pathname.startsWith('/profile') ? 'text-blue-400' : 'text-gray-500'}`} />
+          <span className={`relative z-10 text-[10px] font-bold ${location.pathname.startsWith('/profile') ? 'text-white' : 'text-gray-500'}`}>Perfil</span>
+        </Link>
       </nav>
+
+      {/* Full-screen Scanner Overlay */}
+      <ScannerOverlay isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} />
 
       {/* Main Content */}
       <main className="min-h-screen">
