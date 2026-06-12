@@ -191,7 +191,7 @@ export function WorkoutCalendar({ historyData, activeProgram, onLaunchScheduledW
         <div className="grid grid-cols-7 gap-0.5 sm:gap-1 md:gap-2">
           {calendarCells.map((cell) => {
             if (cell.type === 'empty') {
-              return <div key={cell.id} className="aspect-square" />;
+              return <div key={cell.id} className="h-10 sm:h-12 md:h-16 w-full" />;
             }
 
             const isSelected = selectedDateStr === cell.dateStr;
@@ -201,7 +201,7 @@ export function WorkoutCalendar({ historyData, activeProgram, onLaunchScheduledW
               <button
                 key={cell.dateStr}
                 onClick={() => setSelectedDateStr(cell.dateStr)}
-                className={`aspect-square rounded-xl md:rounded-2xl flex flex-col items-center justify-center relative transition-all border cursor-pointer ${
+                className={`h-10 sm:h-12 md:h-16 w-full rounded-xl md:rounded-2xl flex flex-col items-center justify-center relative transition-all border cursor-pointer ${
                   isSelected 
                     ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20 font-bold' 
                     : cell.hasHistory
@@ -213,7 +213,7 @@ export function WorkoutCalendar({ historyData, activeProgram, onLaunchScheduledW
                           : 'bg-transparent border-transparent text-gray-400 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <span className="text-xs md:text-sm font-bold font-mono">{cell.day}</span>
+                <span className="text-[10px] sm:text-xs md:text-sm font-bold font-mono">{cell.day}</span>
                 {cell.hasHistory && !isSelected && (
                   <span className="w-1.5 h-1.5 bg-blue-500 rounded-full absolute bottom-1.5" />
                 )}

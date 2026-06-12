@@ -155,7 +155,40 @@ export default function NutritionPage() {
     try {
       const reader = new FileReader();
       reader.onloadend = async () => {
-        const base64Image = reader.result;
+        let base64Image = reader.result;
+
+        // Resize image for mobile
+        try {
+          const img = new Image();
+          img.src = base64Image;
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+          });
+          
+          const MAX_WIDTH = 800;
+          const MAX_HEIGHT = 800;
+          let width = img.width;
+          let height = img.height;
+          
+          if (width > MAX_WIDTH || height > MAX_HEIGHT) {
+            if (width > height) {
+              height *= MAX_WIDTH / width;
+              width = MAX_WIDTH;
+            } else {
+              width *= MAX_HEIGHT / height;
+              height = MAX_HEIGHT;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            base64Image = canvas.toDataURL('image/jpeg', 0.8);
+          }
+        } catch (resizeErr) {
+          console.warn("Could not resize image, sending original", resizeErr);
+        }
 
         try {
           const token = currentUser ? await currentUser.getIdToken() : '';
@@ -298,7 +331,6 @@ export default function NutritionPage() {
                     type="file"
                     ref={fileInputRef}
                     accept="image/*"
-                    capture="environment"
                     onChange={handleFileChange}
                     className="hidden"
                   />

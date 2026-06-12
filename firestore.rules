@@ -51,5 +51,31 @@ service cloud.firestore {
         resource.data.userId == request.auth.uid
       );
     }
+
+    match /food_logs/{docId} {
+      allow read: if request.auth != null && (
+        docId.matches(request.auth.uid + '_.*') || 
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if request.auth != null && 
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if request.auth != null && (
+        docId.matches(request.auth.uid + '_.*') || 
+        resource.data.userId == request.auth.uid
+      );
+    }
+
+    match /workouts_history/{docId} {
+      allow read: if request.auth != null && (
+        docId.matches(request.auth.uid + '_.*') || 
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if request.auth != null && 
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if request.auth != null && (
+        docId.matches(request.auth.uid + '_.*') || 
+        resource.data.userId == request.auth.uid
+      );
+    }
   }
 }
