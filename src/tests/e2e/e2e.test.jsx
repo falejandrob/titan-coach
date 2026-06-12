@@ -317,7 +317,7 @@ describe('E2E integration suite', () => {
     window.alert = vi.fn();
     window.confirm = vi.fn(() => true);
     vi.stubGlobal('fetch', vi.fn((url) => {
-      if (url.includes('openfoodfacts.org')) {
+      if (url.includes('openfoodfacts')) {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({
