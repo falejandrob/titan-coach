@@ -198,7 +198,7 @@ export default function NutritionPage() {
       <BentoCard className="bg-gradient-to-br from-blue-950/40 to-black border-blue-500/20" hover={false}>
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div>
-            <h1 className="text-4xl font-black text-white mb-2 flex items-center gap-3">
+            <h1 className="text-2xl sm:text-4xl font-black text-white mb-2 flex items-center gap-3">
               <Apple className="text-blue-500 w-8 h-8" />
               Nutrición y Macros
             </h1>
@@ -278,11 +278,11 @@ export default function NutritionPage() {
             {/* Daily Foods List */}
             <BentoCard hover={false}>
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
                   <Activity className="text-blue-500" size={20} />
                   Alimentos de Hoy
                 </h2>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
                   <input 
                     type="file"
                     ref={fileInputRef}
@@ -312,10 +312,10 @@ export default function NutritionPage() {
 
               {/* Manual Logging Form */}
               {isManualOpen && (
-                <form onSubmit={handleSaveManual} className="bg-white/[0.02] border border-white/5 rounded-2xl p-5 mb-6 space-y-4">
+                <form onSubmit={handleSaveManual} className="bg-white/[0.02] border border-white/5 rounded-2xl p-4 sm:p-5 mb-6 space-y-4">
                   <h3 className="text-sm font-bold text-white">Ingreso de Alimento Manual</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-                    <div className="md:col-span-2 space-y-1">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <div className="col-span-2 space-y-1">
                       <input 
                         type="text" 
                         name="name"

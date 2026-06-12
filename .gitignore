@@ -36,3 +36,5 @@ vite_out.txt
 # Subagents
 .agents/
 
+.vercel
+.env*

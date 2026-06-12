@@ -29,6 +29,8 @@ body {
   color: #ffffff;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
 }
 
 /* Scrollbar */
@@ -57,12 +59,24 @@ body {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.bento-card:hover {
-  background: var(--color-titan-card-hover);
-  border-color: rgba(255, 255, 255, 0.15);
+@media (hover: hover) {
+  .bento-card:hover {
+    background: var(--color-titan-card-hover);
+    border-color: rgba(255, 255, 255, 0.15);
+  }
 }
 
 /* iOS Safe Area Support */
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Hide number spinners */
+input[type=number]::-webkit-inner-spin-button, 
+input[type=number]::-webkit-outer-spin-button { 
+  -webkit-appearance: none; 
+  margin: 0; 
+}
+input[type=number] {
+  -moz-appearance: textfield;
 }

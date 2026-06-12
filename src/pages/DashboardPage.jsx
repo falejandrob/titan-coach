@@ -486,7 +486,7 @@ export default function DashboardPage() {
       <BentoCard className="bg-gradient-to-br from-blue-900/40 to-black border-blue-500/30">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div>
-            <h1 className="text-4xl font-black text-white mb-2 flex items-center gap-3">
+            <h1 className="text-2xl sm:text-4xl font-black text-white mb-2 flex items-center gap-3">
               <Zap className="text-yellow-400 w-8 h-8" />
               Fitness Park Log
             </h1>
@@ -495,15 +495,15 @@ export default function DashboardPage() {
             </p>
           </div>
           {localWorkout && (
-            <div className="flex gap-2">
-              <Button variant="danger" onClick={handleCancelWorkout} disabled={completeWorkout.isPending}>
+            <div className="flex flex-col sm:flex-row w-full md:w-auto gap-2 mt-4 md:mt-0">
+              <Button variant="danger" onClick={handleCancelWorkout} disabled={completeWorkout.isPending} className="w-full sm:w-auto">
                 Cancelar
               </Button>
               <Button 
                 onClick={handleFinishWorkout} 
                 disabled={completeWorkout.isPending}
                 isLoading={completeWorkout.isPending}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer w-full sm:w-auto"
               >
                 Finalizar Entrenamiento
               </Button>
@@ -758,7 +758,7 @@ export default function DashboardPage() {
                     Inicia un entrenamiento libre de los splits por defecto o define el tuyo propio.
                   </p>
 
-                  <div className="grid grid-cols-3 gap-2 mb-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
                     <button 
                       onClick={() => handleLaunchSplit('push')}
                       className="p-3 bg-white/[0.02] hover:bg-blue-900/10 border border-white/5 hover:border-blue-500/30 rounded-xl text-center transition cursor-pointer"
