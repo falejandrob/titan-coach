@@ -39,6 +39,18 @@ export const activityRepository = {
     const snapshot = await getDocs(q);
     return snapshot.docs.map(docSnap => docSnap.data());
   },
+  
+  getWeightHistory: async (userId) => {
+    if (!userId) throw new Error("Missing userId");
+    const q = query(
+      collection(db, 'weight_history'),
+      where('userId', '==', userId),
+      orderBy('timestamp', 'asc')
+    );
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(docSnap => docSnap.data());
+  },
+  
   saveWeightHistory: async (userId, weight) => {
     if (!userId) throw new Error("Missing userId");
     const timestamp = new Date().toISOString();

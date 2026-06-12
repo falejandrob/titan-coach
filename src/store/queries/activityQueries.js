@@ -5,6 +5,7 @@ import { USER_QUERY_KEY } from './userQueries';
 
 export const ACTIVITY_QUERY_KEY = 'activity';
 export const WORKOUT_HISTORY_QUERY_KEY = 'workoutHistory';
+export const WEIGHT_HISTORY_QUERY_KEY = 'weightHistory';
 
 export function useWorkoutHistory() {
   const { currentUser } = useAuth();
@@ -42,11 +43,27 @@ export function useCompleteWorkout() {
   });
 }
 
+export function useWeightHistory() {
+  const { currentUser } = useAuth();
+
+  return useQuery({
+    queryKey: [WEIGHT_HISTORY_QUERY_KEY, currentUser?.uid],
+    queryFn: () => activityRepository.getWeightHistory(currentUser?.uid),
+    enabled: !!currentUser?.uid,
+    staleTime: 1000 * 60 * 5, // 5 minutes
+  });
+}
+
 export function useSaveWeightHistory() {
   const { currentUser } = useAuth();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ weight }) => activityRepository.saveWeightHistory(currentUser.uid, weight),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [WEIGHT_HISTORY_QUERY_KEY, currentUser.uid] });
+      queryClient.invalidateQueries({ queryKey: [USER_QUERY_KEY, currentUser.uid] });
+    }
   });
 }
 

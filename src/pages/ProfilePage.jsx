@@ -33,13 +33,20 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({});
   const [errors, setErrors] = useState({});
+  
+  // Weight Tracking State
+  const [weightInput, setWeightInput] = useState('');
+  
   const [showResetModal, setShowResetModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
 
-  // Sync formData when userData loads
+  // Sync formData and weightInput when userData loads
   useEffect(() => {
-    if (userData?.profile && !isEditing) {
-      setFormData(userData.profile);
+    if (userData?.profile) {
+      if (!isEditing) {
+        setFormData(userData.profile);
+      }
+      setWeightInput(userData.profile.weight || '');
     }
   }, [userData, isEditing]);
 
@@ -51,15 +58,38 @@ export default function ProfilePage() {
     }
   };
 
+  const handleUpdateWeight = () => {
+    const weightNum = Number(weightInput);
+    if (!weightInput || isNaN(weightNum) || weightNum < 30 || weightNum > 300) {
+      alert('Por favor, ingresa un peso válido (entre 30 y 300 kg).');
+      return;
+    }
+
+    const dataToSave = {
+      ...userData?.profile,
+      weight: weightNum
+    };
+
+    // Recalculate macros and metrics with new weight
+    const metrics = generateProfileMetrics(dataToSave);
+    dataToSave.macros = metrics.macros;
+
+    updateUser.mutate({
+      profile: dataToSave
+    }, {
+      onSuccess: () => {
+        saveWeightHistory.mutate({ weight: weightNum }, {
+          onSuccess: () => alert('¡Peso actualizado y registrado correctamente!')
+        });
+      },
+      onError: () => {
+        alert('Error al actualizar el peso');
+      }
+    });
+  };
+
   const handleSave = () => {
     const newErrors = {};
-
-    const weightNum = Number(formData.weight);
-    if (!formData.weight) {
-      newErrors.weight = 'El peso es obligatorio';
-    } else if (isNaN(weightNum) || weightNum < 30 || weightNum > 300) {
-      newErrors.weight = 'El peso debe estar entre 30 y 300 kg';
-    }
 
     const heightNum = Number(formData.height);
     if (!formData.height) {
@@ -85,7 +115,7 @@ export default function ProfilePage() {
     const dataToSave = {
       ...userData?.profile,
       ...formData,
-      weight: Number(formData.weight),
+      weight: userData?.profile?.weight, // keep existing weight
       height: Number(formData.height),
       age: Number(formData.age),
       waistCircumference: formData.waistCircumference ? Number(formData.waistCircumference) : null,
@@ -103,8 +133,6 @@ export default function ProfilePage() {
     }, {
       onSuccess: () => {
         setIsEditing(false);
-        // Save weight history
-        saveWeightHistory.mutate({ weight: Number(formData.weight) });
       },
       onError: () => {
         alert('Error al actualizar el perfil');
@@ -154,7 +182,8 @@ export default function ProfilePage() {
 
   // Real-time body metrics calculation
   const currentMetrics = useMemo(() => {
-    return generateProfileMetrics(isEditing ? formData : (userData?.profile || {}));
+    const baseData = isEditing ? { ...formData, weight: userData?.profile?.weight } : (userData?.profile || {});
+    return generateProfileMetrics(baseData);
   }, [isEditing, formData, userData?.profile]);
 
   const bmiData = getBMICategory(currentMetrics.bmi);
@@ -326,11 +355,10 @@ export default function ProfilePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
-              <PhysicalDataCard icon={<Scale className="w-5 h-5" />} label="Peso" value={formData.weight} unit="kg" name="weight" onChange={handleInputChange} disabled={!isEditing} color="text-blue-400" error={errors.weight} />
               <PhysicalDataCard icon={<Ruler className="w-5 h-5" />} label="Altura" value={formData.height} unit="cm" name="height" onChange={handleInputChange} disabled={!isEditing} color="text-emerald-400" error={errors.height} />
               <PhysicalDataCard icon={<Calendar className="w-5 h-5" />} label="Edad" value={formData.age} unit="años" name="age" onChange={handleInputChange} disabled={!isEditing} color="text-purple-400" error={errors.age} />
               
-              <div className="p-4 bg-gray-900/20 rounded-xl border border-gray-800 transition">
+              <div className="p-4 bg-gray-900/20 rounded-xl border border-gray-800 transition sm:col-span-2">
                 <label className="flex items-center gap-2 text-sm font-semibold text-gray-300 mb-2">
                   <User className="w-5 h-5 text-orange-400" /> Género
                 </label>
@@ -463,8 +491,39 @@ export default function ProfilePage() {
           </BentoCard>
         </div>
 
-        {/* Right Column - Actions */}
+        {/* Right Column - Actions & Weight */}
         <div className="space-y-6">
+
+          {/* Weight Tracking */}
+          <BentoCard className="border-blue-500/30" hover={false}>
+            <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+              <Scale className="text-blue-500" size={24} /> Seguimiento de Peso
+            </h2>
+            <div className="bg-gray-900/40 p-4 rounded-xl border border-gray-800 mb-4">
+              <label className="text-sm font-bold text-gray-400 mb-2 block uppercase tracking-wider">Tu Peso Actual</label>
+              <div className="flex items-baseline gap-2">
+                <input
+                  type="number"
+                  value={weightInput}
+                  onChange={(e) => setWeightInput(e.target.value)}
+                  placeholder="Ej. 75"
+                  className="w-full bg-transparent border-b border-gray-700 focus:border-blue-500 pb-1 text-white text-3xl font-black outline-none transition"
+                />
+                <span className="text-gray-500 font-bold">kg</span>
+              </div>
+            </div>
+            <button
+              onClick={handleUpdateWeight}
+              disabled={saveWeightHistory.isPending || updateUser.isPending}
+              className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw size={18} className={saveWeightHistory.isPending ? "animate-spin" : ""} /> 
+              {saveWeightHistory.isPending ? "Actualizando..." : "Actualizar Peso"}
+            </button>
+            <p className="text-xs text-gray-500 mt-3 text-center">
+              Actualizar tu peso recalculará automáticamente tus macros recomendados y tu TDEE.
+            </p>
+          </BentoCard>
 
           {/* Daily Tip */}
           <BentoCard className="bg-gradient-to-br from-blue-950/10 to-black" hover={false}>

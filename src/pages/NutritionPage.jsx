@@ -7,8 +7,10 @@ import { searchFoods } from '../data/foodDatabase';
 import { useAuth } from '../context/AuthContext';
 import { 
   Apple, Sparkles, Trash2, Plus, Search, 
-  Calendar, Activity, RefreshCw, Eye
+  Calendar, Activity, RefreshCw, Eye, TrendingUp
 } from 'lucide-react';
+import { useWeightHistory } from '../store/queries/activityQueries';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 export default function NutritionPage() {
   const { currentUser } = useAuth();
@@ -35,6 +37,15 @@ export default function NutritionPage() {
   const { data: foodLogs = [], isLoading: foodsLoading } = useDailyFoods(selectedDate);
   const addFoodMutation = useAddFoodLog(selectedDate);
   const deleteFoodMutation = useDeleteFoodLog(selectedDate);
+  const { data: weightHistory = [] } = useWeightHistory();
+
+  const weightChartData = React.useMemo(() => {
+    if (!weightHistory || weightHistory.length === 0) return [];
+    return weightHistory.map(entry => ({
+      date: new Date(entry.timestamp).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }),
+      weight: entry.weight
+    }));
+  }, [weightHistory]);
 
   // Targets from user Profile (or default fallbacks)
   const defaultTargets = { cal: 2000, p: 150, c: 220, f: 65 };
@@ -501,26 +512,80 @@ export default function NutritionPage() {
         </div>
       ) : (
         /* History View */
-        <BentoCard hover={false}>
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <Calendar className="text-blue-500" size={20} />
-              Historial de Comidas
-            </h2>
-            <input 
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-white/5 border border-white/10 rounded-xl p-2.5 text-xs text-white focus:border-blue-500 outline-none cursor-pointer"
-            />
-          </div>
+        <div className="space-y-6">
+          <BentoCard hover={false}>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <Calendar className="text-blue-500" size={20} />
+                Historial de Comidas
+              </h2>
+              <input 
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="bg-white/5 border border-white/10 rounded-xl p-2.5 text-xs text-white focus:border-blue-500 outline-none cursor-pointer"
+              />
+            </div>
 
-          <div className="text-center py-12 text-gray-500">
-            <Eye className="mx-auto mb-3 text-blue-500/30 w-10 h-10" />
-            <p className="font-bold text-sm">Visualizando registros para la fecha seleccionada.</p>
-            <p className="text-xs mt-1">Usa el selector para navegar a fechas anteriores y consultar el total de macros.</p>
-          </div>
-        </BentoCard>
+            <div className="text-center py-12 text-gray-500">
+              <Eye className="mx-auto mb-3 text-blue-500/30 w-10 h-10" />
+              <p className="font-bold text-sm">Visualizando registros para la fecha seleccionada.</p>
+              <p className="text-xs mt-1">Usa el selector para navegar a fechas anteriores y consultar el total de macros.</p>
+            </div>
+          </BentoCard>
+
+          <BentoCard hover={false}>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <TrendingUp className="text-blue-500" size={20} />
+                Evolución de Peso
+              </h2>
+            </div>
+            
+            {weightChartData.length > 0 ? (
+              <div className="h-64 w-full mt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={weightChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" vertical={false} />
+                    <XAxis 
+                      dataKey="date" 
+                      stroke="#6b7280" 
+                      fontSize={12} 
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis 
+                      domain={['auto', 'auto']} 
+                      stroke="#6b7280" 
+                      fontSize={12} 
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(value) => `${value}kg`}
+                    />
+                    <Tooltip 
+                      contentStyle={{ backgroundColor: '#111827', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '0.5rem', color: '#fff' }}
+                      itemStyle={{ color: '#3b82f6', fontWeight: 'bold' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="weight" 
+                      stroke="#3b82f6" 
+                      strokeWidth={3}
+                      dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4, stroke: '#000' }}
+                      activeDot={{ r: 6, strokeWidth: 0 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="text-center py-12 text-gray-500">
+                <TrendingUp className="mx-auto mb-3 text-blue-500/30 w-10 h-10" />
+                <p className="font-bold text-sm">No hay registros de peso.</p>
+                <p className="text-xs mt-1">Actualiza tu peso en tu Perfil para ver la evolución.</p>
+              </div>
+            )}
+          </BentoCard>
+        </div>
       )}
 
     </div>
