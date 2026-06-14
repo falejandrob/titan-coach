@@ -122,23 +122,53 @@ export default function RecipeBuilderModal({ onClose }) {
             </div>
             
             {/* Search Results Dropdown */}
-            {apiResults.length > 0 && (
+            {(communityResults.length > 0 || rawApiResults.length > 0) && (
               <div className="absolute z-10 w-full max-w-[calc(100%-2rem)] mt-1 bg-[#111] border border-white/10 rounded-xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto">
-                {apiResults.map(item => (
-                  <button 
-                    key={item.id}
-                    onClick={() => addIngredient(item)}
-                    className="w-full text-left p-3 hover:bg-white/5 flex items-center justify-between group transition-colors border-b border-white/5 last:border-0"
-                  >
-                    <div>
-                      <p className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{item.name}</p>
-                      <p className="text-[10px] text-gray-500 mt-0.5">
-                        {item.cal} kcal por 100g
-                      </p>
+                {communityResults.length > 0 && (
+                  <>
+                    <div className="px-4 py-2 text-[10px] uppercase text-gray-500 font-bold bg-white/[0.02] border-b border-white/5 sticky top-0 z-20 backdrop-blur-md">
+                      Alimentos de la Comunidad
                     </div>
-                    <Plus size={16} className="text-gray-600 group-hover:text-blue-400" />
-                  </button>
-                ))}
+                    {communityResults.map(item => (
+                      <button 
+                        key={item.id}
+                        onClick={() => addIngredient(item)}
+                        className="w-full text-left p-3 hover:bg-white/5 flex items-center justify-between group transition-colors border-b border-white/5 last:border-0"
+                      >
+                        <div>
+                          <p className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{item.name}</p>
+                          <p className="text-[10px] text-gray-500 mt-0.5">
+                            {item.cal} kcal por 100g
+                          </p>
+                        </div>
+                        <Plus size={16} className="text-gray-600 group-hover:text-blue-400" />
+                      </button>
+                    ))}
+                  </>
+                )}
+                
+                {rawApiResults.length > 0 && (
+                  <>
+                    <div className="px-4 py-2 text-[10px] uppercase text-gray-500 font-bold bg-white/[0.02] border-b border-white/5 sticky top-0 z-20 backdrop-blur-md">
+                      Alimentos Oficiales
+                    </div>
+                    {rawApiResults.map(item => (
+                      <button 
+                        key={item.id}
+                        onClick={() => addIngredient(item)}
+                        className="w-full text-left p-3 hover:bg-white/5 flex items-center justify-between group transition-colors border-b border-white/5 last:border-0"
+                      >
+                        <div>
+                          <p className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{item.name}</p>
+                          <p className="text-[10px] text-gray-500 mt-0.5">
+                            {item.cal} kcal por 100g
+                          </p>
+                        </div>
+                        <Plus size={16} className="text-gray-600 group-hover:text-blue-400" />
+                      </button>
+                    ))}
+                  </>
+                )}
               </div>
             )}
           </div>

@@ -215,15 +215,6 @@ export default function NutritionPage() {
       f: Number(globalFood.f)
     }, {
       onSuccess: () => {
-        addFoodMutation.mutate({
-          name: globalFood.name,
-          cal: Number(globalFood.cal),
-          p: Number(globalFood.p),
-          c: Number(globalFood.c),
-          f: Number(globalFood.f),
-          grams: 100,
-          source: 'manual'
-        });
         setIsGlobalCreateOpen(false);
         setGlobalFood({ name: '', cal: '', p: '', c: '', f: '', grams: 100 });
         setGlobalErrors({});
