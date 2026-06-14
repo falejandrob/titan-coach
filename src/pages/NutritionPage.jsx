@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useDailyFoods, useAddFoodLog, useDeleteFoodLog, useUpdateFoodLog, useOpenFoodFactsSearch } from '../store/queries/nutritionQueries';
 import { useUserRecipes, useDeleteRecipe } from '../store/queries/recipeQueries';
+import { useCommunityFoods, useAddCommunityFood } from '../store/queries/communityFoodQueries';
 import { useUserProfile } from '../store/queries/userQueries';
 import RecipeBuilderModal from '../components/nutrition/RecipeBuilderModal';
 import { BentoCard } from '../components/ui/BentoCard';
@@ -29,7 +30,8 @@ export default function NutritionPage() {
     p: '',
     c: '',
     f: '',
-    grams: ''
+    grams: '',
+    shareGlobal: false
   });
   const [baseFood, setBaseFood] = useState(null); // Stores base macros per 100g or 1g
   
@@ -44,6 +46,9 @@ export default function NutritionPage() {
   
   const { data: userRecipes = [] } = useUserRecipes();
   const deleteRecipeMutation = useDeleteRecipe();
+  
+  const { data: communityFoods = [] } = useCommunityFoods();
+  const addCommunityFoodMutation = useAddCommunityFood();
 
   // Debounced search query effect
   useEffect(() => {
@@ -60,7 +65,15 @@ export default function NutritionPage() {
 
   // OpenFoodFacts search integration
   const { data: searchResults, isFetching: isSearchingAPI, isError, error } = useOpenFoodFactsSearch(debouncedSearchQuery);
-  const apiResults = searchQuery.trim().length > 2 ? (searchResults || []) : [];
+  const rawApiResults = searchQuery.trim().length > 2 ? (searchResults || []) : [];
+  
+  // Combine Community Foods (local filter) and API Results
+  const communityResults = searchQuery.trim().length > 2 
+    ? communityFoods.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    : [];
+  
+  // Combine and deduplicate
+  const apiResults = [...communityResults, ...rawApiResults];
 
   // Targets from user Profile (or default fallbacks)
   const defaultTargets = { cal: 2000, p: 150, c: 220, f: 65 };
@@ -89,6 +102,8 @@ export default function NutritionPage() {
         c: g > 0 ? Math.round(baseFood.c * (g / 100)) : '',
         f: g > 0 ? Math.round(baseFood.f * (g / 100)) : '',
       }));
+    } else if (e.target.type === 'checkbox') {
+      setManualFood(prev => ({ ...prev, [name]: e.target.checked }));
     } else {
       setManualFood(prev => ({ ...prev, [name]: value }));
     }
@@ -99,7 +114,7 @@ export default function NutritionPage() {
   };
 
   const handleCloseForm = () => {
-    setManualFood({ name: '', cal: '', p: '', c: '', f: '', grams: '' });
+    setManualFood({ name: '', cal: '', p: '', c: '', f: '', grams: '', shareGlobal: false });
     setBaseFood(null);
     setEditingFoodId(null);
     setErrors({});
@@ -142,6 +157,15 @@ export default function NutritionPage() {
     } else {
       addFoodMutation.mutate(foodPayload, {
         onSuccess: () => {
+          if (manualFood.shareGlobal) {
+            addCommunityFoodMutation.mutate({
+              name: manualFood.name,
+              cal: Number(manualFood.cal),
+              p: Number(manualFood.p),
+              c: Number(manualFood.c),
+              f: Number(manualFood.f)
+            });
+          }
           handleCloseForm();
         }
       });
@@ -196,7 +220,8 @@ export default function NutritionPage() {
       p: food.p,
       c: food.c,
       f: food.f,
-      grams: currentGrams
+      grams: currentGrams,
+      shareGlobal: false
     });
     
     // Reverse engineer base food macros per 100g
@@ -577,6 +602,23 @@ export default function NutritionPage() {
                       {errors.f && <p className="text-red-400 text-[10px] font-bold">{errors.f}</p>}
                     </div>
                   </div>
+                  
+                  {!editingFoodId && !baseFood && (
+                    <div className="flex items-center gap-2 mb-2 bg-blue-500/10 p-3 rounded-xl border border-blue-500/20">
+                      <input 
+                        type="checkbox"
+                        id="shareGlobal"
+                        name="shareGlobal"
+                        checked={manualFood.shareGlobal}
+                        onChange={handleManualChange}
+                        className="w-4 h-4 rounded bg-black border-white/20 accent-blue-500"
+                      />
+                      <label htmlFor="shareGlobal" className="text-xs text-blue-200 cursor-pointer flex-1">
+                        Añadir este alimento a la <span className="font-bold text-blue-400">Base de Datos Pública</span> para que otros usuarios puedan buscarlo.
+                      </label>
+                    </div>
+                  )}
+
                   <div className="flex justify-end gap-2 pt-2">
                     <Button 
                       variant="secondary" 

@@ -4,6 +4,7 @@ import { BentoCard } from '../ui/BentoCard';
 import { Button } from '../ui/Button';
 import { useOpenFoodFactsSearch } from '../../store/queries/nutritionQueries';
 import { useSaveRecipe } from '../../store/queries/recipeQueries';
+import { useCommunityFoods } from '../../store/queries/communityFoodQueries';
 
 export default function RecipeBuilderModal({ onClose }) {
   const [recipeName, setRecipeName] = useState('');
@@ -22,7 +23,14 @@ export default function RecipeBuilderModal({ onClose }) {
   }, [searchQuery]);
 
   const { data: searchResults, isFetching } = useOpenFoodFactsSearch(debouncedSearchQuery);
-  const apiResults = searchQuery.trim().length > 2 ? (searchResults || []) : [];
+  const { data: communityFoods = [] } = useCommunityFoods();
+  
+  const rawApiResults = searchQuery.trim().length > 2 ? (searchResults || []) : [];
+  const communityResults = searchQuery.trim().length > 2 
+    ? communityFoods.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    : [];
+    
+  const apiResults = [...communityResults, ...rawApiResults];
 
   const addIngredient = (food) => {
     const defaultGrams = 100;
