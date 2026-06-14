@@ -30,9 +30,20 @@ export default function NutritionPage() {
     p: '',
     c: '',
     f: '',
-    grams: '',
-    shareGlobal: false
+    grams: ''
   });
+
+  // Global Creation State
+  const [isGlobalCreateOpen, setIsGlobalCreateOpen] = useState(false);
+  const [globalFood, setGlobalFood] = useState({
+    name: '',
+    cal: '',
+    p: '',
+    c: '',
+    f: '',
+    grams: 100
+  });
+  const [globalErrors, setGlobalErrors] = useState({});
   const [baseFood, setBaseFood] = useState(null); // Stores base macros per 100g or 1g
   
   const [errors, setErrors] = useState({});
@@ -102,8 +113,6 @@ export default function NutritionPage() {
         c: g > 0 ? Math.round(baseFood.c * (g / 100)) : '',
         f: g > 0 ? Math.round(baseFood.f * (g / 100)) : '',
       }));
-    } else if (e.target.type === 'checkbox') {
-      setManualFood(prev => ({ ...prev, [name]: e.target.checked }));
     } else {
       setManualFood(prev => ({ ...prev, [name]: value }));
     }
@@ -114,7 +123,7 @@ export default function NutritionPage() {
   };
 
   const handleCloseForm = () => {
-    setManualFood({ name: '', cal: '', p: '', c: '', f: '', grams: '', shareGlobal: false });
+    setManualFood({ name: '', cal: '', p: '', c: '', f: '', grams: '' });
     setBaseFood(null);
     setEditingFoodId(null);
     setErrors({});
@@ -157,19 +166,70 @@ export default function NutritionPage() {
     } else {
       addFoodMutation.mutate(foodPayload, {
         onSuccess: () => {
-          if (manualFood.shareGlobal) {
-            addCommunityFoodMutation.mutate({
-              name: manualFood.name,
-              cal: Number(manualFood.cal),
-              p: Number(manualFood.p),
-              c: Number(manualFood.c),
-              f: Number(manualFood.f)
-            });
-          }
           handleCloseForm();
         }
       });
     }
+  };
+
+  const handleGlobalChange = (e) => {
+    const { name, value } = e.target;
+    setGlobalFood(prev => ({ ...prev, [name]: value }));
+    if (globalErrors[name]) {
+      setGlobalErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const handleOpenGlobalCreate = () => {
+    setGlobalFood({
+      name: searchQuery,
+      cal: '',
+      p: '',
+      c: '',
+      f: '',
+      grams: 100
+    });
+    setGlobalErrors({});
+    setIsGlobalCreateOpen(true);
+  };
+
+  const handleSaveGlobal = (e) => {
+    e.preventDefault();
+    const newErrors = {};
+    if (!globalFood.name.trim()) newErrors.name = 'El nombre es obligatorio';
+    if (globalFood.cal === '' || Number(globalFood.cal) <= 0) newErrors.cal = 'Calorías deben ser mayores a 0';
+    if (globalFood.p === '' || Number(globalFood.p) < 0) newErrors.p = 'Proteína no puede ser negativa';
+    if (globalFood.c === '' || Number(globalFood.c) < 0) newErrors.c = 'Carbohidratos no pueden ser negativos';
+    if (globalFood.f === '' || Number(globalFood.f) < 0) newErrors.f = 'Grasas no pueden ser negativas';
+
+    if (Object.keys(newErrors).length > 0) {
+      setGlobalErrors(newErrors);
+      return;
+    }
+
+    addCommunityFoodMutation.mutate({
+      name: globalFood.name,
+      cal: Number(globalFood.cal),
+      p: Number(globalFood.p),
+      c: Number(globalFood.c),
+      f: Number(globalFood.f)
+    }, {
+      onSuccess: () => {
+        addFoodMutation.mutate({
+          name: globalFood.name,
+          cal: Number(globalFood.cal),
+          p: Number(globalFood.p),
+          c: Number(globalFood.c),
+          f: Number(globalFood.f),
+          grams: 100,
+          source: 'manual'
+        });
+        setIsGlobalCreateOpen(false);
+        setGlobalFood({ name: '', cal: '', p: '', c: '', f: '', grams: 100 });
+        setGlobalErrors({});
+        setSearchQuery('');
+      }
+    });
   };
 
   const handleAddPreset = (food) => {
@@ -413,22 +473,63 @@ export default function NutritionPage() {
               </div>
 
               {/* Search Results */}
-              {apiResults.length > 0 && (
+              {(communityResults.length > 0 || rawApiResults.length > 0 || searchQuery.trim().length > 0) && (
                 <div className="bg-black/60 border border-white/10 rounded-2xl divide-y divide-white/5 overflow-hidden mb-4">
-                  {apiResults.map((food) => (
-                    <div key={food.id} className="flex items-center justify-between p-4 hover:bg-white/[0.02] transition-colors cursor-pointer group" onClick={() => handleAddPreset(food)}>
-                      <div>
-                        <p className="font-bold text-sm text-white group-hover:text-blue-400 transition-colors">{food.name}</p>
-                        {food.brand && <p className="text-[10px] uppercase text-gray-500 font-bold mb-1">{food.brand}</p>}
-                        <p className="text-xs text-gray-400">
-                          <span className="text-white">{food.cal}</span> kcal • P: <span className="text-white">{food.p}</span>g • C: <span className="text-white">{food.c}</span>g • G: <span className="text-white">{food.f}</span>g <span className="text-gray-600">(x 100g)</span>
-                        </p>
+                  {communityResults.length > 0 && (
+                    <>
+                      <div className="px-4 py-2 text-[10px] uppercase text-gray-500 font-bold bg-white/[0.02] border-b border-white/5">
+                        Alimentos de la Comunidad
                       </div>
-                      <div className="bg-blue-600/20 text-blue-400 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Edit2 size={16} />
+                      {communityResults.map((food) => (
+                        <div key={food.id} className="flex items-center justify-between p-4 hover:bg-white/[0.02] transition-colors cursor-pointer group" onClick={() => handleAddPreset(food)}>
+                          <div>
+                            <p className="font-bold text-sm text-white group-hover:text-blue-400 transition-colors">{food.name}</p>
+                            {food.brand && <p className="text-[10px] uppercase text-gray-500 font-bold mb-1">{food.brand}</p>}
+                            <p className="text-xs text-gray-400">
+                              <span className="text-white">{food.cal}</span> kcal • P: <span className="text-white">{food.p}</span>g • C: <span className="text-white">{food.c}</span>g • G: <span className="text-white">{food.f}</span>g <span className="text-gray-600">(x 100g)</span>
+                            </p>
+                          </div>
+                          <div className="bg-blue-600/20 text-blue-400 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Edit2 size={16} />
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  )}
+
+                  {rawApiResults.length > 0 && (
+                    <>
+                      <div className="px-4 py-2 text-[10px] uppercase text-gray-500 font-bold bg-white/[0.02] border-b border-white/5">
+                        Alimentos Oficiales
                       </div>
-                    </div>
-                  ))}
+                      {rawApiResults.map((food) => (
+                        <div key={food.id} className="flex items-center justify-between p-4 hover:bg-white/[0.02] transition-colors cursor-pointer group" onClick={() => handleAddPreset(food)}>
+                          <div>
+                            <p className="font-bold text-sm text-white group-hover:text-blue-400 transition-colors">{food.name}</p>
+                            {food.brand && <p className="text-[10px] uppercase text-gray-500 font-bold mb-1">{food.brand}</p>}
+                            <p className="text-xs text-gray-400">
+                              <span className="text-white">{food.cal}</span> kcal • P: <span className="text-white">{food.p}</span>g • C: <span className="text-white">{food.c}</span>g • G: <span className="text-white">{food.f}</span>g <span className="text-gray-600">(x 100g)</span>
+                            </p>
+                          </div>
+                          <div className="bg-blue-600/20 text-blue-400 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Edit2 size={16} />
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  )}
+
+                  {searchQuery.trim().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleOpenGlobalCreate}
+                      className="w-full text-left p-4 hover:bg-white/[0.04] transition-colors flex items-center justify-between group border-t border-white/5"
+                    >
+                      <span className="font-bold text-sm text-blue-400 group-hover:text-blue-300">
+                        + Añadir nuevo alimento a la base de datos
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
               {isError && (
@@ -436,7 +537,7 @@ export default function NutritionPage() {
                   {error?.message || 'Error al buscar en la base de datos de alimentos.'}
                 </div>
               )}
-              {searchQuery.trim().length > 0 && apiResults.length === 0 && !isSearchingAPI && !isError && (
+              {searchQuery.trim().length > 0 && communityResults.length === 0 && rawApiResults.length === 0 && !isSearchingAPI && !isError && (
                 <p className="text-xs text-gray-500 mt-2 flex items-center gap-1"><Globe size={12}/> No se encontraron resultados globales.</p>
               )}
 
@@ -459,7 +560,7 @@ export default function NutritionPage() {
                           </button>
                         </div>
                         <p className="text-xs text-gray-500 mb-2 truncate">
-                          {recipe.ingredients.map(ing => `${ing.name} (${ing.grams}g)`).join(', ')}
+                          {recipe.ingredients?.map(ing => `${ing.name} (${ing.grams}g)`).join(', ') || ''}
                         </p>
                         <div className="flex items-center justify-between text-xs font-medium">
                           <span className="text-blue-400">{recipe.cal} kcal</span>
@@ -516,7 +617,7 @@ export default function NutritionPage() {
                     }}
                   >
                     <Plus size={14} />
-                    Ingreso Manual
+                    Entrada Manual
                   </Button>
                   <Button 
                     variant="secondary"
@@ -548,76 +649,75 @@ export default function NutritionPage() {
                       {errors.name && <p className="text-red-400 text-[10px] font-bold">{errors.name}</p>}
                     </div>
                     <div className="space-y-1">
-                      <input 
-                        type="number" 
-                        name="grams"
-                        placeholder="Gramos" 
-                        value={manualFood.grams}
-                        onChange={handleManualChange}
-                        className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-xs text-white text-center focus:border-blue-500 outline-none"
-                      />
+                      <div className="relative">
+                        <input 
+                          type="number" 
+                          name="grams"
+                          placeholder="Gramos" 
+                          value={manualFood.grams}
+                          onChange={handleManualChange}
+                          className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">g</span>
+                      </div>
                     </div>
                     <div className="space-y-1">
-                      <input 
-                        type="number" 
-                        name="cal"
-                        placeholder="Kcal" 
-                        value={manualFood.cal}
-                        onChange={handleManualChange}
-                        className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-xs text-white text-center focus:border-blue-500 outline-none"
-                      />
+                      <div className="relative">
+                        <input 
+                          type="number" 
+                          name="cal"
+                          placeholder="Kcal" 
+                          value={manualFood.cal}
+                          onChange={handleManualChange}
+                          className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-12 text-xs text-white focus:border-blue-500 outline-none"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">kcal</span>
+                      </div>
                       {errors.cal && <p className="text-red-400 text-[10px] font-bold">{errors.cal}</p>}
                     </div>
                     <div className="space-y-1">
-                      <input 
-                        type="number" 
-                        name="p"
-                        placeholder="Prot (g)" 
-                        value={manualFood.p}
-                        onChange={handleManualChange}
-                        className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-xs text-white text-center focus:border-blue-500 outline-none"
-                      />
+                      <div className="relative">
+                        <input 
+                          type="number" 
+                          name="p"
+                          placeholder="Prot" 
+                          value={manualFood.p}
+                          onChange={handleManualChange}
+                          className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">g</span>
+                      </div>
                       {errors.p && <p className="text-red-400 text-[10px] font-bold">{errors.p}</p>}
                     </div>
                     <div className="space-y-1">
-                      <input 
-                        type="number" 
-                        name="c"
-                        placeholder="Carb (g)" 
-                        value={manualFood.c}
-                        onChange={handleManualChange}
-                        className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-xs text-white text-center focus:border-blue-500 outline-none"
-                      />
+                      <div className="relative">
+                        <input 
+                          type="number" 
+                          name="c"
+                          placeholder="Carb" 
+                          value={manualFood.c}
+                          onChange={handleManualChange}
+                          className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">g</span>
+                      </div>
                       {errors.c && <p className="text-red-400 text-[10px] font-bold">{errors.c}</p>}
                     </div>
                     <div className="space-y-1">
-                      <input 
-                        type="number" 
-                        name="f"
-                        placeholder="Grasa (g)" 
-                        value={manualFood.f}
-                        onChange={handleManualChange}
-                        className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-xs text-white text-center focus:border-blue-500 outline-none"
-                      />
+                      <div className="relative">
+                        <input 
+                          type="number" 
+                          name="f"
+                          placeholder="Grasa" 
+                          value={manualFood.f}
+                          onChange={handleManualChange}
+                          className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">g</span>
+                      </div>
                       {errors.f && <p className="text-red-400 text-[10px] font-bold">{errors.f}</p>}
                     </div>
                   </div>
-                  
-                  {!editingFoodId && !baseFood && (
-                    <div className="flex items-center gap-2 mb-2 bg-blue-500/10 p-3 rounded-xl border border-blue-500/20">
-                      <input 
-                        type="checkbox"
-                        id="shareGlobal"
-                        name="shareGlobal"
-                        checked={manualFood.shareGlobal}
-                        onChange={handleManualChange}
-                        className="w-4 h-4 rounded bg-black border-white/20 accent-blue-500"
-                      />
-                      <label htmlFor="shareGlobal" className="text-xs text-blue-200 cursor-pointer flex-1">
-                        Añadir este alimento a la <span className="font-bold text-blue-400">Base de Datos Pública</span> para que otros usuarios puedan buscarlo.
-                      </label>
-                    </div>
-                  )}
 
                   <div className="flex justify-end gap-2 pt-2">
                     <Button 
@@ -761,6 +861,134 @@ export default function NutritionPage() {
       {/* Recipe Builder Modal */}
       {isRecipeBuilderOpen && (
         <RecipeBuilderModal onClose={() => setIsRecipeBuilderOpen(false)} />
+      )}
+
+      {/* Global Food Database Creation Modal */}
+      {isGlobalCreateOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <BentoCard className="w-full max-w-md p-6 relative">
+            <h3 className="text-lg font-bold text-white mb-4">
+              Añadir Alimento a la Base de Datos Pública
+            </h3>
+            
+            <form onSubmit={handleSaveGlobal} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-400">Nombre del Alimento</label>
+                <input 
+                  type="text" 
+                  name="name"
+                  placeholder="Ej. Pechuga de Pavo" 
+                  value={globalFood.name}
+                  onChange={handleGlobalChange}
+                  className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-xs text-white focus:border-blue-500 outline-none"
+                />
+                {globalErrors.name && <p className="text-red-400 text-[10px] font-bold">{globalErrors.name}</p>}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-gray-400">Gramos</label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      name="grams"
+                      value={globalFood.grams}
+                      readOnly={true}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-gray-400 focus:border-blue-500 outline-none cursor-not-allowed"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">g</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-gray-400">Calorías</label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      name="cal"
+                      placeholder="0" 
+                      value={globalFood.cal}
+                      onChange={handleGlobalChange}
+                      className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-12 text-xs text-white focus:border-blue-500 outline-none"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">kcal</span>
+                  </div>
+                  {globalErrors.cal && <p className="text-red-400 text-[10px] font-bold">{globalErrors.cal}</p>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-gray-400">Proteína</label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      name="p"
+                      placeholder="0" 
+                      value={globalFood.p}
+                      onChange={handleGlobalChange}
+                      className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">g</span>
+                  </div>
+                  {globalErrors.p && <p className="text-red-400 text-[10px] font-bold">{globalErrors.p}</p>}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-gray-400">Carbos</label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      name="c"
+                      placeholder="0" 
+                      value={globalFood.c}
+                      onChange={handleGlobalChange}
+                      className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">g</span>
+                  </div>
+                  {globalErrors.c && <p className="text-red-400 text-[10px] font-bold">{globalErrors.c}</p>}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-gray-400">Grasas</label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      name="f"
+                      placeholder="0" 
+                      value={globalFood.f}
+                      onChange={handleGlobalChange}
+                      className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none text-xs">g</span>
+                  </div>
+                  {globalErrors.f && <p className="text-red-400 text-[10px] font-bold">{globalErrors.f}</p>}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4 border-t border-white/10">
+                <Button 
+                  variant="secondary" 
+                  size="sm"
+                  type="button"
+                  onClick={() => setIsGlobalCreateOpen(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button 
+                  size="sm"
+                  type="submit"
+                  className="bg-blue-600 hover:bg-blue-500 text-white font-bold"
+                  isLoading={addCommunityFoodMutation.isPending || addFoodMutation.isPending}
+                  disabled={addCommunityFoodMutation.isPending || addFoodMutation.isPending}
+                >
+                  Guardar Alimento
+                </Button>
+              </div>
+            </form>
+          </BentoCard>
+        </div>
       )}
     </>
   );

@@ -67,8 +67,6 @@ export default async function handler(req, res) {
 
     // 5. Generate content using Gemini
     const genAI = new GoogleGenerativeAI(apiKey);
-    // Using recommended gemini-2.5-flash or gemini-2.0-flash
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const prompt = `Analiza esta imagen de comida. Eres un nutricionista experto. 
     Devuelve ESTRICTAMENTE un objeto JSON válido (sin bloques de código markdown, sin \`\`\`json) con estos campos exactos: 
@@ -83,18 +81,44 @@ export default async function handler(req, res) {
     }
     Sé conservador con las estimaciones calóricas.`;
 
-    const result = await model.generateContent([
-      prompt,
-      {
-        inlineData: {
-          data: cleanBase64,
-          mimeType,
-        },
-      },
-    ]);
+    const modelsToTry = [
+      'gemini-3.5-flash',
+      'gemini-3-flash',
+      'gemini-3.1-flash-lite',
+      'gemini-2.5-flash-lite',
+      'gemma-4-31b',
+      'gemma-4-26b'
+    ];
 
-    const response = await result.response;
-    const text = response.text();
+    let text = null;
+    let lastError = null;
+
+    for (const modelName of modelsToTry) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const result = await model.generateContent([
+          prompt,
+          {
+            inlineData: {
+              data: cleanBase64,
+              mimeType,
+            },
+          },
+        ]);
+        const response = await result.response;
+        text = response.text();
+        if (text) {
+          break;
+        }
+      } catch (err) {
+        console.error(`Error with model ${modelName}:`, err);
+        lastError = err;
+      }
+    }
+
+    if (!text) {
+      throw lastError || new Error('All models failed to generate content.');
+    }
 
     // Clean markdown wrappers if any
     let jsonString = text.trim();
