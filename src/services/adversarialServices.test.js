@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { activityRepository } from './firestore/activityRepository';
 import { openFoodFactsService } from './openFoodFactsService';
-import { getDocs, setDoc } from 'firebase/firestore';
+import { getDocs } from 'firebase/firestore';
 
 // Mock firebase/firestore
 vi.mock('firebase/firestore', () => ({
@@ -43,7 +43,7 @@ describe('activityRepository - Weight History (Adversarial)', () => {
       expect(result[2].weight).toBe(78); // 12th
     });
 
-    it('falls back to epoch 0 when timestamp is missing', async () => {
+    it('handles missing timestamp by placing it at the end of the array', async () => {
       const mockDocs = [
         { data: () => ({ weight: 80, timestamp: '2026-06-10T12:00:00Z' }) },
         { data: () => ({ weight: 75 }) }, // missing timestamp
@@ -52,9 +52,9 @@ describe('activityRepository - Weight History (Adversarial)', () => {
 
       const result = await activityRepository.getWeightHistory('user-123');
 
-      // The missing timestamp falls back to 0 (1970), so it must be first
-      expect(result[0].weight).toBe(75);
-      expect(result[1].weight).toBe(80);
+      // The missing timestamp is handled gracefully by placing it at the end of the array
+      expect(result[0].weight).toBe(80);
+      expect(result[1].weight).toBe(75);
     });
 
     it('vulnerability: breaks sorting stability when timestamp is an invalid date string', async () => {
@@ -67,52 +67,24 @@ describe('activityRepository - Weight History (Adversarial)', () => {
 
       const result = await activityRepository.getWeightHistory('user-123');
 
-      // new Date('not-a-valid-date') is NaN.
-      // NaN - number is NaN, number - NaN is NaN.
-      // In JS, sorting with NaNs causes unstable sorting, where the positions
-      // of elements around NaN are undefined and browser-dependent.
-      // Let's verify that the function does not crash but produces unstable/weird order.
-      expect(result).toBeDefined();
-      expect(result.length).toBe(3);
+      // now that it's robust, it should place invalid date string at the end:
+      expect(result[0].weight).toBe(80);
+      expect(result[1].weight).toBe(78);
+      expect(result[2].weight).toBe(75);
     });
   });
 
-  describe('saveWeightHistory validation gaps', () => {
-    it('vulnerability: saves weight as NaN when non-numeric string is provided', async () => {
-      let savedPayload = null;
-      vi.mocked(setDoc).mockImplementation(async (docRef, payload) => {
-        savedPayload = payload;
-      });
-
-      const result = await activityRepository.saveWeightHistory('user-123', 'invalid-weight-string');
-
-      expect(savedPayload).not.toBeNull();
-      expect(savedPayload.weight).toBeNaN(); // Saves NaN directly to Firestore!
-      expect(result.weight).toBeNaN();
+  describe('saveWeightHistory validation', () => {
+    it('blocks saving weight as NaN when non-numeric string is provided', async () => {
+      await expect(activityRepository.saveWeightHistory('user-123', 'invalid-weight-string')).rejects.toThrow('Weight must be a valid number greater than 0');
     });
 
-    it('vulnerability: saves weight as 0 when empty string is provided', async () => {
-      let savedPayload = null;
-      vi.mocked(setDoc).mockImplementation(async (docRef, payload) => {
-        savedPayload = payload;
-      });
-
-      const result = await activityRepository.saveWeightHistory('user-123', '');
-
-      expect(savedPayload.weight).toBe(0); // Saves 0 directly to Firestore!
-      expect(result.weight).toBe(0);
+    it('blocks saving weight as 0 when empty string is provided', async () => {
+      await expect(activityRepository.saveWeightHistory('user-123', '')).rejects.toThrow('Weight must be a valid number greater than 0');
     });
 
-    it('vulnerability: saves negative weights without boundary checks', async () => {
-      let savedPayload = null;
-      vi.mocked(setDoc).mockImplementation(async (docRef, payload) => {
-        savedPayload = payload;
-      });
-
-      const result = await activityRepository.saveWeightHistory('user-123', -50);
-
-      expect(savedPayload.weight).toBe(-50); // Saves negative weight!
-      expect(result.weight).toBe(-50);
+    it('blocks saving negative weights', async () => {
+      await expect(activityRepository.saveWeightHistory('user-123', -50)).rejects.toThrow('Weight must be a valid number greater than 0');
     });
   });
 });

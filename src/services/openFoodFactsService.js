@@ -3,7 +3,7 @@ export const openFoodFactsService = {
     if (!searchQuery || searchQuery.trim().length <= 2) {
       return [];
     }
-    const url = `https://world.openfoodfacts.net/cgi/search.pl?search_terms=${encodeURIComponent(searchQuery)}&search_simple=1&action=process&json=1&page_size=12&lc=es`;
+    const url = `https://world.openfoodfacts.net/cgi/search.pl?search_terms=${encodeURIComponent(searchQuery)}&search_simple=1&action=process&json=1&page_size=12&lc=es&countries_tags_es=españa`;
     const res = await fetch(url);
     if (!res.ok) {
       throw new Error('OpenFoodFacts API error');

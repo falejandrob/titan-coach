@@ -10,7 +10,8 @@ import {
   useResetPlan,
   useResetOnboarding,
   ACTIVITY_QUERY_KEY,
-  WORKOUT_HISTORY_QUERY_KEY
+  WORKOUT_HISTORY_QUERY_KEY,
+  WEIGHT_HISTORY_QUERY_KEY
 } from './activityQueries';
 import { USER_QUERY_KEY } from './userQueries';
 
@@ -199,6 +200,12 @@ describe('activityQueries', () => {
       });
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: [ACTIVITY_QUERY_KEY],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [WEIGHT_HISTORY_QUERY_KEY],
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: [WORKOUT_HISTORY_QUERY_KEY],
       });
     });
   });

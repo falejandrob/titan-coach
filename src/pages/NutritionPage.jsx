@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useDailyFoods, useAddFoodLog, useDeleteFoodLog, useUpdateFoodLog, useOpenFoodFactsSearch } from '../store/queries/nutritionQueries';
+import { useUserRecipes, useDeleteRecipe } from '../store/queries/recipeQueries';
 import { useUserProfile } from '../store/queries/userQueries';
+import RecipeBuilderModal from '../components/nutrition/RecipeBuilderModal';
 import { BentoCard } from '../components/ui/BentoCard';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +19,7 @@ export default function NutritionPage() {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [editingFoodId, setEditingFoodId] = useState(null);
   const [isManualOpen, setIsManualOpen] = useState(false);
+  const [isRecipeBuilderOpen, setIsRecipeBuilderOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   
   // Manual Input State
@@ -25,8 +28,10 @@ export default function NutritionPage() {
     cal: '',
     p: '',
     c: '',
-    f: ''
+    f: '',
+    grams: ''
   });
+  const [baseFood, setBaseFood] = useState(null); // Stores base macros per 100g or 1g
   
   const [errors, setErrors] = useState({});
 
@@ -36,6 +41,9 @@ export default function NutritionPage() {
   const addFoodMutation = useAddFoodLog(selectedDate);
   const deleteFoodMutation = useDeleteFoodLog(selectedDate);
   const updateFoodMutation = useUpdateFoodLog(selectedDate);
+  
+  const { data: userRecipes = [] } = useUserRecipes();
+  const deleteRecipeMutation = useDeleteRecipe();
 
   // Debounced search query effect
   useEffect(() => {
@@ -45,8 +53,13 @@ export default function NutritionPage() {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
+  // Reset form on date change
+  useEffect(() => {
+    handleCloseForm();
+  }, [selectedDate]);
+
   // OpenFoodFacts search integration
-  const { data: searchResults, isFetching: isSearchingAPI } = useOpenFoodFactsSearch(debouncedSearchQuery);
+  const { data: searchResults, isFetching: isSearchingAPI, isError, error } = useOpenFoodFactsSearch(debouncedSearchQuery);
   const apiResults = searchQuery.trim().length > 2 ? (searchResults || []) : [];
 
   // Targets from user Profile (or default fallbacks)
@@ -65,14 +78,29 @@ export default function NutritionPage() {
 
   const handleManualChange = (e) => {
     const { name, value } = e.target;
-    setManualFood(prev => ({ ...prev, [name]: value }));
+    
+    if (name === 'grams' && baseFood) {
+      const g = Number(value);
+      setManualFood(prev => ({
+        ...prev,
+        grams: value,
+        cal: g > 0 ? Math.round(baseFood.cal * (g / 100)) : '',
+        p: g > 0 ? Math.round(baseFood.p * (g / 100)) : '',
+        c: g > 0 ? Math.round(baseFood.c * (g / 100)) : '',
+        f: g > 0 ? Math.round(baseFood.f * (g / 100)) : '',
+      }));
+    } else {
+      setManualFood(prev => ({ ...prev, [name]: value }));
+    }
+    
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: null }));
     }
   };
 
   const handleCloseForm = () => {
-    setManualFood({ name: '', cal: '', p: '', c: '', f: '' });
+    setManualFood({ name: '', cal: '', p: '', c: '', f: '', grams: '' });
+    setBaseFood(null);
     setEditingFoodId(null);
     setErrors({});
     setIsManualOpen(false);
@@ -98,7 +126,8 @@ export default function NutritionPage() {
       p: Number(manualFood.p),
       c: Number(manualFood.c),
       f: Number(manualFood.f),
-      source: 'manual'
+      grams: manualFood.grams ? Number(manualFood.grams) : 0,
+      source: baseFood ? 'api' : 'manual'
     };
 
     if (editingFoodId) {
@@ -120,8 +149,16 @@ export default function NutritionPage() {
   };
 
   const handleAddPreset = (food) => {
+    // food comes from API (assumed per 100g)
     setManualFood({
       name: food.name,
+      cal: food.cal || 0,
+      p: food.p || 0,
+      c: food.c || 0,
+      f: food.f || 0,
+      grams: 100
+    });
+    setBaseFood({
       cal: food.cal || 0,
       p: food.p || 0,
       c: food.c || 0,
@@ -132,14 +169,49 @@ export default function NutritionPage() {
     setIsManualOpen(true);
   };
 
+  const handleAddRecipeToDiary = (recipe) => {
+    addFoodMutation.mutate({
+      name: recipe.name,
+      cal: recipe.cal,
+      p: recipe.p,
+      c: recipe.c,
+      f: recipe.f,
+      grams: 0,
+      source: 'recipe'
+    });
+  };
+
+  const handleDeleteRecipe = (recipeId, e) => {
+    e.stopPropagation();
+    if (window.confirm('¿Estás seguro de que deseas eliminar este plato?')) {
+      deleteRecipeMutation.mutate(recipeId);
+    }
+  };
+
   const handleEditFood = (food) => {
+    const currentGrams = food.grams || 100;
     setManualFood({
       name: food.name,
       cal: food.cal,
       p: food.p,
       c: food.c,
-      f: food.f
+      f: food.f,
+      grams: currentGrams
     });
+    
+    // Reverse engineer base food macros per 100g
+    if (currentGrams > 0) {
+      const ratio = currentGrams / 100;
+      setBaseFood({
+        cal: food.cal / ratio,
+        p: food.p / ratio,
+        c: food.c / ratio,
+        f: food.f / ratio
+      });
+    } else {
+      setBaseFood(null);
+    }
+    
     setEditingFoodId(food.id);
     setErrors({});
     setIsManualOpen(true);
@@ -333,8 +405,44 @@ export default function NutritionPage() {
                   ))}
                 </div>
               )}
-              {searchQuery.trim().length > 0 && apiResults.length === 0 && !isSearchingAPI && (
+              {isError && (
+                <div className="text-red-400 text-xs mt-2 mb-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl">
+                  {error?.message || 'Error al buscar en la base de datos de alimentos.'}
+                </div>
+              )}
+              {searchQuery.trim().length > 0 && apiResults.length === 0 && !isSearchingAPI && !isError && (
                 <p className="text-xs text-gray-500 mt-2 flex items-center gap-1"><Globe size={12}/> No se encontraron resultados globales.</p>
+              )}
+
+              {/* Saved Recipes */}
+              {!searchQuery && userRecipes.length > 0 && (
+                <div className="mt-6 pt-6 border-t border-white/5">
+                  <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                    Mis Platos Guardados
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {userRecipes.map(recipe => (
+                      <div key={recipe.id} className="bg-white/[0.02] border border-white/5 p-3 rounded-2xl hover:border-blue-500/30 transition-colors group cursor-pointer" onClick={() => handleAddRecipeToDiary(recipe)}>
+                        <div className="flex justify-between items-start mb-2">
+                          <p className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{recipe.name}</p>
+                          <button 
+                            onClick={(e) => handleDeleteRecipe(recipe.id, e)}
+                            className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-2 truncate">
+                          {recipe.ingredients.map(ing => `${ing.name} (${ing.grams}g)`).join(', ')}
+                        </p>
+                        <div className="flex items-center justify-between text-xs font-medium">
+                          <span className="text-blue-400">{recipe.cal} kcal</span>
+                          <span className="text-gray-400">P:{recipe.p} C:{recipe.c} G:{recipe.f}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </BentoCard>
 
@@ -381,7 +489,16 @@ export default function NutritionPage() {
                       }
                     }}
                   >
-                    Entrada Manual
+                    <Plus size={14} />
+                    Ingreso Manual
+                  </Button>
+                  <Button 
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsRecipeBuilderOpen(true)}
+                    className="flex items-center gap-1.5 border border-white/10"
+                  >
+                    Crear Plato
                   </Button>
                 </div>
               </div>
@@ -392,7 +509,7 @@ export default function NutritionPage() {
                   <h3 className="text-sm font-bold text-white">
                     {editingFoodId ? 'Editar Alimento' : 'Ingreso de Alimento Manual'}
                   </h3>
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-7 gap-3">
                     <div className="col-span-2 space-y-1">
                       <input 
                         type="text" 
@@ -403,6 +520,16 @@ export default function NutritionPage() {
                         className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-xs text-white focus:border-blue-500 outline-none"
                       />
                       {errors.name && <p className="text-red-400 text-[10px] font-bold">{errors.name}</p>}
+                    </div>
+                    <div className="space-y-1">
+                      <input 
+                        type="number" 
+                        name="grams"
+                        placeholder="Gramos" 
+                        value={manualFood.grams}
+                        onChange={handleManualChange}
+                        className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-xs text-white text-center focus:border-blue-500 outline-none"
+                      />
                     </div>
                     <div className="space-y-1">
                       <input 
@@ -462,6 +589,8 @@ export default function NutritionPage() {
                       size="sm"
                       type="submit"
                       className="bg-blue-600 hover:bg-blue-500 text-white font-bold"
+                      isLoading={addFoodMutation.isPending || updateFoodMutation.isPending}
+                      disabled={addFoodMutation.isPending || updateFoodMutation.isPending}
                     >
                       {editingFoodId ? 'Guardar Cambios' : 'Guardar Alimento'}
                     </Button>
@@ -585,5 +714,10 @@ export default function NutritionPage() {
           </div>
         </div>
       </div>
+      
+      {/* Recipe Builder Modal */}
+      {isRecipeBuilderOpen && (
+        <RecipeBuilderModal onClose={() => setIsRecipeBuilderOpen(false)} />
+      )}
   );
 }

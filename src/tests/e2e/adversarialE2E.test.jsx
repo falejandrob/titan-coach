@@ -347,17 +347,28 @@ describe('Adversarial E2E Verification', () => {
     // Type in the search query
     fireEvent.change(searchInput, { target: { value: 'Galleta' } });
 
+    // Wait for debounce timer to fire (600ms)
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
     // Wait for the query to execute and finish
     await waitFor(() => {
-      // It should NOT show any results, but instead of showing a proper error message,
-      // it displays the incorrect fallback message: "No se encontraron resultados globales."
-      expect(screen.getByText('No se encontraron resultados globales.')).toBeInTheDocument();
+      // It should display the proper error message
+      expect(screen.getByText('OpenFoodFacts API error')).toBeInTheDocument();
+      expect(screen.queryByText('No se encontraron resultados globales.')).not.toBeInTheDocument();
     });
   });
 
   it('test_nutrition_adversarial_save_button_double_submission_risk: manual logging form save buttons have no loading state or disabled property', async () => {
     currentUser = mockUser;
     mockDb.users[mockUser.uid] = { profile: { name: 'Titán' }, hasPlan: true };
+
+    const { nutritionRepository } = await import('../../services/firestore/nutritionRepository');
+    vi.mocked(nutritionRepository.addFoodLog).mockImplementation(
+      async () => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return { id: 'test-food-id' };
+      }
+    );
 
     renderApp(['/nutrition']);
 
@@ -382,8 +393,10 @@ describe('Adversarial E2E Verification', () => {
     // Submit the form
     fireEvent.click(saveBtn);
     
-    // The button is still not disabled during/immediately after click (risk of double submission)
-    expect(saveBtn).not.toBeDisabled();
+    // The button is disabled during/immediately after click (preventing double submission)
+    await waitFor(() => {
+      expect(saveBtn).toBeDisabled();
+    });
   });
 
   it('test_profile_adversarial_reset_onboarding_cache_invalidation_gap: reset onboarding does not invalidate weight/workout history query caches', async () => {
@@ -414,12 +427,12 @@ describe('Adversarial E2E Verification', () => {
       expect(mockResetUserOnboardingSpy).toHaveBeenCalledWith(mockUser.uid);
     });
 
-    // Check that invalidateQueries was NOT called for weightHistory or workoutHistory keys
+    // Check that invalidateQueries WAS called for weightHistory and workoutHistory keys
     const calledKeys = invalidateSpy.mock.calls.map(call => call[0]?.queryKey);
     const hasWeightHistoryInvalidation = calledKeys.some(key => Array.isArray(key) && key.includes('weightHistory'));
     const hasWorkoutHistoryInvalidation = calledKeys.some(key => Array.isArray(key) && key.includes('workoutHistory'));
 
-    expect(hasWeightHistoryInvalidation).toBe(false);
-    expect(hasWorkoutHistoryInvalidation).toBe(false);
+    expect(hasWeightHistoryInvalidation).toBe(true);
+    expect(hasWorkoutHistoryInvalidation).toBe(true);
   });
 });

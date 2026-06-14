@@ -26,7 +26,7 @@ const mockUser = {
 };
 
 let currentUser = null;
-let mockDb = {
+let _mockDb = {
   users: {},
   workouts_history: {},
   weight_history: {},
@@ -35,7 +35,7 @@ let mockDb = {
 
 function resetTestState() {
   currentUser = null;
-  mockDb = {
+  _mockDb = {
     users: {},
     workouts_history: {},
     weight_history: {},
@@ -123,7 +123,6 @@ vi.mock('../../services/firestore/userRepository', () => {
   };
 });
 
-const mockSaveWeightHistory = vi.fn();
 const mockResetUserPlan = vi.fn();
 const mockResetUserOnboarding = vi.fn();
 
@@ -132,7 +131,7 @@ vi.mock('../../services/firestore/activityRepository', async (importOriginal) =>
   return {
     activityRepository: {
       ...original.activityRepository, // Keep original getWeightHistory for sorting test
-      saveWeightHistory: (...args) => mockSaveWeightHistory(...args),
+      saveWeightHistory: (...args) => original.activityRepository.saveWeightHistory(...args),
       resetUserPlan: (...args) => mockResetUserPlan(...args),
       resetUserOnboarding: (...args) => mockResetUserOnboarding(...args),
     }
@@ -229,7 +228,7 @@ describe('Adversarial & Boundary Verification Suite', () => {
         docs: [
           { data: () => ({ timestamp: '2026-06-12T12:00:00.000Z', weight: 80 }) },
           { data: () => ({ timestamp: '2026-06-10T12:00:00.000Z', weight: 82 }) },
-          { data: () => ({ timestamp: undefined, weight: 85 }) }, // Should sort first (timestamp defaults to 0)
+          { data: () => ({ timestamp: undefined, weight: 85 }) }, // Should sort last
           { data: () => ({ timestamp: '2026-06-11T12:00:00.000Z', weight: 81 }) },
         ]
       });
@@ -237,14 +236,40 @@ describe('Adversarial & Boundary Verification Suite', () => {
       const result = await activityRepository.getWeightHistory('test-uid');
 
       expect(result).toHaveLength(4);
-      // First item is the one with undefined timestamp (defaults to 1970)
-      expect(result[0].weight).toBe(85);
       // Next is 2026-06-10
-      expect(result[1].weight).toBe(82);
+      expect(result[0].weight).toBe(82);
       // Next is 2026-06-11
-      expect(result[2].weight).toBe(81);
-      // Last is 2026-06-12
-      expect(result[3].weight).toBe(80);
+      expect(result[1].weight).toBe(81);
+      // Last valid is 2026-06-12
+      expect(result[2].weight).toBe(80);
+      // Last item is the one with undefined timestamp (placed at the end)
+      expect(result[3].weight).toBe(85);
+    });
+
+
+
+    it('should sort workout history descending and put invalid/missing timestamps at the end', async () => {
+      // Stub firestore getDocs result with unsorted dates and a missing timestamp
+      mockGetDocs.mockResolvedValue({
+        docs: [
+          { data: () => ({ timestamp: '2026-06-10T12:00:00.000Z', name: 'Workout A' }) },
+          { data: () => ({ timestamp: undefined, name: 'Workout B' }) }, // Should sort last
+          { data: () => ({ timestamp: '2026-06-12T12:00:00.000Z', name: 'Workout C' }) },
+          { data: () => ({ timestamp: '2026-06-11T12:00:00.000Z', name: 'Workout D' }) },
+        ]
+      });
+
+      const result = await activityRepository.getWorkoutHistory('test-uid');
+
+      expect(result).toHaveLength(4);
+      // First (newest) is 2026-06-12
+      expect(result[0].name).toBe('Workout C');
+      // Next is 2026-06-11
+      expect(result[1].name).toBe('Workout D');
+      // Last valid is 2026-06-10
+      expect(result[2].name).toBe('Workout A');
+      // Last item is the one with undefined timestamp (placed at the end)
+      expect(result[3].name).toBe('Workout B');
     });
 
     it('should block invalid inputs on ProfilePage weight updating', async () => {
@@ -349,6 +374,36 @@ describe('Adversarial & Boundary Verification Suite', () => {
         expect(screen.getByText('Grasas no pueden ser negativas')).toBeInTheDocument();
       });
     });
+
+    it('should reset the edit form and close manual entry when selectedDate changes', async () => {
+      currentUser = mockUser;
+      mockGetDailyFoods.mockResolvedValue([
+        { id: 'log-1', name: 'Manzana', cal: 80, p: 0.5, c: 20, f: 0.2 }
+      ]);
+
+      renderApp(['/nutrition']);
+
+      await waitFor(() => {
+        expect(screen.getByText('Manzana')).toBeInTheDocument();
+      });
+
+      const editBtn = screen.getAllByRole('button').find(b => b.className.includes('text-gray-400'));
+      expect(editBtn).toBeInTheDocument();
+      fireEvent.click(editBtn);
+
+      await waitFor(() => {
+        expect(screen.getByDisplayValue('Manzana')).toBeInTheDocument();
+      });
+
+      // Change date
+      const dateInput = screen.getByDisplayValue(new Date().toISOString().split('T')[0]);
+      fireEvent.change(dateInput, { target: { value: '2026-06-15' } });
+
+      await waitFor(() => {
+        expect(screen.queryByDisplayValue('Manzana')).not.toBeInTheDocument();
+        expect(screen.queryByText('Editar Alimento')).not.toBeInTheDocument();
+      });
+    });
   });
 
   describe('3. OpenFoodFacts Search API Integration', () => {
@@ -415,9 +470,10 @@ describe('Adversarial & Boundary Verification Suite', () => {
       // Fast-forward debounce timer
       await new Promise((resolve) => setTimeout(resolve, 800));
 
-      // The UI should display the empty state message since the query fails and returns empty results
+      // The UI should display the error message since the query fails, and should NOT display the empty state message
       await waitFor(() => {
-        expect(screen.getByText('No se encontraron resultados globales.')).toBeInTheDocument();
+        expect(screen.getByText('Network connection failed')).toBeInTheDocument();
+        expect(screen.queryByText('No se encontraron resultados globales.')).not.toBeInTheDocument();
       });
     });
   });

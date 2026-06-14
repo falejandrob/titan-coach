@@ -20,8 +20,8 @@
 | 2 | Weight History Fix | Implement Firebase and query hook fix to save weight progression and render it immediately in ProgressPage.jsx. | 1 | DONE |
 | 3 | Nutrition Diary Food Editing | Add pencil icon to diary foods, open edit modal, and save updated quantities/macros to Firebase without duplicating entries. | 1 | DONE |
 | 4 | OpenFoodFacts API v3 Upgrade | Migrate OpenFoodFacts API requests in NutritionPage.jsx to v3 or latest stable JSON API. | 1 | DONE |
-| 5 | E2E Testing & Adversarial Hardening | Implement a 4-tier E2E test suite (Tiers 1-4) and White-Box Tier 5 Adversarial tests to verify implementation coverage and robustness. | 2, 3, 4 | IN_PROGRESS |
-| 6 | Forensic Audit | Execute Forensic Auditor checks to ensure genuine code correctness and zero integrity violations. | 5 | PLANNED |
+| 5 | E2E Testing & Adversarial Hardening | Implement a 4-tier E2E test suite (Tiers 1-4) and White-Box Tier 5 Adversarial tests to verify implementation coverage and robustness. | 2, 3, 4 | DONE |
+| 6 | Forensic Audit | Execute Forensic Auditor checks to ensure genuine code correctness and zero integrity violations. | 5 | DONE |
 
 ## Interface Contracts
 ### UI ↔ Queries/Hooks

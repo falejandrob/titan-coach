@@ -38,7 +38,16 @@ export const activityRepository = {
     const snapshot = await getDocs(q);
     return snapshot.docs
       .map(docSnap => docSnap.data())
-      .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+      .sort((a, b) => {
+        const timeA = a?.timestamp ? new Date(a.timestamp).getTime() : NaN;
+        const timeB = b?.timestamp ? new Date(b.timestamp).getTime() : NaN;
+        const isInvalidA = isNaN(timeA);
+        const isInvalidB = isNaN(timeB);
+        if (isInvalidA && isInvalidB) return 0;
+        if (isInvalidA) return 1;
+        if (isInvalidB) return -1;
+        return timeB - timeA;
+      });
   },
   
   getWeightHistory: async (userId) => {
@@ -50,18 +59,31 @@ export const activityRepository = {
     const snapshot = await getDocs(q);
     return snapshot.docs
       .map(docSnap => docSnap.data())
-      .sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+      .sort((a, b) => {
+        const timeA = a.timestamp ? new Date(a.timestamp).getTime() : NaN;
+        const timeB = b.timestamp ? new Date(b.timestamp).getTime() : NaN;
+        const isInvalidA = isNaN(timeA);
+        const isInvalidB = isNaN(timeB);
+        if (isInvalidA && isInvalidB) return 0;
+        if (isInvalidA) return 1;
+        if (isInvalidB) return -1;
+        return timeA - timeB;
+      });
   },
   
   saveWeightHistory: async (userId, weight) => {
     if (!userId) throw new Error("Missing userId");
+    const parsedWeight = Number(weight);
+    if (isNaN(parsedWeight) || parsedWeight <= 0) {
+      throw new Error("Weight must be a valid number greater than 0");
+    }
     const timestamp = new Date().toISOString();
     const randomSuffix = Math.random().toString(36).substr(2, 9);
     const docRef = doc(db, 'weight_history', `${userId}_${Date.now()}_${randomSuffix}`);
     const payload = {
       userId,
       date: timestamp,
-      weight: Number(weight),
+      weight: parsedWeight,
       timestamp
     };
     await setDoc(docRef, payload);

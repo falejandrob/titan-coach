@@ -88,6 +88,8 @@ export function useResetOnboarding() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [USER_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [ACTIVITY_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [WEIGHT_HISTORY_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: [WORKOUT_HISTORY_QUERY_KEY] });
     },
   });
 }
