@@ -344,7 +344,8 @@ export default function NutritionPage() {
 
 
   return (
-    <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6 animate-fadeIn">
+    <>
+      <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-6 animate-fadeIn">
       
       {/* Header Banner */}
       <BentoCard className="bg-gradient-to-br from-blue-950/40 to-black border-blue-500/20" hover={false}>
@@ -719,5 +720,6 @@ export default function NutritionPage() {
       {isRecipeBuilderOpen && (
         <RecipeBuilderModal onClose={() => setIsRecipeBuilderOpen(false)} />
       )}
+    </>
   );
 }
