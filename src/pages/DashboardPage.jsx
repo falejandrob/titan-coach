@@ -1,4 +1,4 @@
-/* eslint-disable no-unused-vars */
+/* eslint-disable no-unused-vars, react-refresh/only-export-components */
 import React, { useState, useEffect } from 'react';
 import { useUserProfile, useUpdateUser } from '../store/queries/userQueries';
 import { 
@@ -18,38 +18,61 @@ import {
   History, Plus, Trash2, ArrowRight, X, ChevronRight, ChevronDown, Calendar
 } from 'lucide-react';
 
-const FITNESS_PARK_MACHINES = {
+export const FITNESS_PARK_MACHINES = {
   Pecho: [
     'Press de Pecho Convergente (Máquina)',
     'Press Inclinado Convergente (Máquina)',
     'Aperturas en Pec Deck (Máquina)',
-    'Cruces de Polea Alta'
+    'Cruces de Polea Alta',
+    'Flexiones de Brazo (Suelo)',
+    'Flexiones Inclinadas (Apoyo en Silla)',
+    'Flexiones Declinadas (Pies Elevados)',
+    'Aperturas de Pecho en Suelo con Mancuernas'
   ],
   Espalda: [
     'Jalón al Pecho Convergente (Máquina)',
     'Remo Divergente Apoyo Pecho (Máquina)',
     'Remo Gironda (Polea Baja)',
-    'Pull Over en Polea Alta'
+    'Pull Over en Polea Alta',
+    'Dominadas en Barra de Puerta',
+    'Remo Invertido (Bajo Mesa)',
+    'Remo con Mochila Lastrada',
+    'Supermans (Extensión de Espalda en Suelo)'
   ],
   Hombros: [
     'Press de Hombros Convergente (Máquina)',
     'Elevaciones Laterales (Máquina/Polea)',
-    'Pájaro en Pec Deck (Hombro Posterior)'
+    'Pájaro en Pec Deck (Hombro Posterior)',
+    'Flexiones en Pica (Hombros)',
+    'Press de Hombros con Botellas/Mancuernas',
+    'Elevaciones Laterales con Botellas/Mancuernas',
+    'Elevaciones Frontales con Mochila'
   ],
   Biceps: [
     'Curl de Bíceps en Banco Predicador (Máquina)',
-    'Curl de Bíceps en Polea Baja'
+    'Curl de Bíceps en Polea Baja',
+    'Curl de Bíceps con Mochila Lastrada',
+    'Curl de Bíceps Concentrado con Botellas',
+    'Dominadas Supinas (Agarre Supino)'
   ],
   Triceps: [
     'Extensión de Tríceps en Polea Alta (Cuerda)',
-    'Press de Tríceps en Máquina (Fondos)'
+    'Press de Tríceps en Máquina (Fondos)',
+    'Fondos de Tríceps en Silla',
+    'Flexiones Diamante (Suelo)',
+    'Extensión de Tríceps tras Cabeza con Botella'
   ],
   Piernas: [
     'Prensa de Piernas de Discos',
     'Sentadilla Hack (Máquina Hack)',
     'Extensión de Cuádriceps (Máquina)',
     'Curl Femoral Tumbado/Sentado (Máquina)',
-    'Elevación de Gemelos en Prensa'
+    'Elevación de Gemelos en Prensa',
+    'Sentadillas con Peso Corporal',
+    'Zancadas Dinámicas (Suelo)',
+    'Sentadilla Búlgara en Silla',
+    'Puente de Glúteos (Suelo)',
+    'Elevaciones de Talones de Pie (Gemelos)'
   ]
 };
 

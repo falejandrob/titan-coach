@@ -142,6 +142,141 @@ export const WORKOUT_PROGRAMS = [
         ]
       }
     }
+  },
+  {
+    id: 'home_beginner_6w',
+    name: 'En Casa Principiante (6 Semanas)',
+    description: 'Programa básico utilizando peso corporal y mobiliario del hogar. Ideal para comenzar a ponerse en forma desde casa sin equipamiento.',
+    totalWeeks: 6,
+    daysPerWeek: 3,
+    workouts: {
+      1: {
+        name: 'Día 1: Empuje y Piernas (Fuerza Base)',
+        description: 'Enfoque en pecho, hombros, tríceps y piernas',
+        exercises: [
+          { name: 'Sentadillas con Peso Corporal', sets: 3 },
+          { name: 'Flexiones Inclinadas (Apoyo en Silla)', sets: 3 },
+          { name: 'Press de Hombros con Botellas/Mancuernas', sets: 3 },
+          { name: 'Fondos de Tríceps en Silla', sets: 3 },
+          { name: 'Puente de Glúteos (Suelo)', sets: 3 }
+        ]
+      },
+      2: {
+        name: 'Día 2: Tracción y Core (Tono Base)',
+        description: 'Enfoque en espalda, bíceps y estabilidad',
+        exercises: [
+          { name: 'Remo Invertido (Bajo Mesa)', sets: 3 },
+          { name: 'Supermans (Extensión de Espalda en Suelo)', sets: 3 },
+          { name: 'Curl de Bíceps Concentrado con Botellas', sets: 3 },
+          { name: 'Elevaciones de Talones de Pie (Gemelos)', sets: 3 }
+        ]
+      },
+      3: {
+        name: 'Día 3: Cuerpo Completo (Acondicionamiento)',
+        description: 'Entrenamiento general para todo el cuerpo',
+        exercises: [
+          { name: 'Sentadillas con Peso Corporal', sets: 3 },
+          { name: 'Flexiones de Brazo (Suelo)', sets: 3 },
+          { name: 'Remo Invertido (Bajo Mesa)', sets: 3 },
+          { name: 'Elevaciones Laterales con Botellas/Mancuernas', sets: 3 },
+          { name: 'Fondos de Tríceps en Silla', sets: 3 }
+        ]
+      }
+    }
+  },
+  {
+    id: 'home_intermediate_8w',
+    name: 'En Casa Intermedio (8 Semanas)',
+    description: 'Entrenamiento intermedio con más volumen y variantes de ejercicios corporales. Requiere una silla y botellas pesadas o mochila.',
+    totalWeeks: 8,
+    daysPerWeek: 3,
+    workouts: {
+      1: {
+        name: 'Día 1: Torso Focus (Hipertrofia)',
+        description: 'Ejercicios de empuje y tirón para el tren superior',
+        exercises: [
+          { name: 'Flexiones de Brazo (Suelo)', sets: 4 },
+          { name: 'Remo con Mochila Lastrada', sets: 4 },
+          { name: 'Flexiones en Pica (Hombros)', sets: 3 },
+          { name: 'Flexiones Diamante (Suelo)', sets: 3 },
+          { name: 'Curl de Bíceps con Mochila Lastrada', sets: 3 }
+        ]
+      },
+      2: {
+        name: 'Día 2: Tren Inferior (Piernas Fuertes)',
+        description: 'Piernas completas utilizando zancadas y variantes unilaterales',
+        exercises: [
+          { name: 'Sentadilla Búlgara en Silla', sets: 4 },
+          { name: 'Zancadas Dinámicas (Suelo)', sets: 4 },
+          { name: 'Puente de Glúteos (Suelo)', sets: 4 },
+          { name: 'Elevaciones de Talones de Pie (Gemelos)', sets: 4 }
+        ]
+      },
+      3: {
+        name: 'Día 3: Cuerpo Completo (Dinámico)',
+        description: 'Rutina funcional para quemar grasa y tonificar',
+        exercises: [
+          { name: 'Sentadilla Búlgara en Silla', sets: 3 },
+          { name: 'Flexiones de Brazo (Suelo)', sets: 3 },
+          { name: 'Remo con Mochila Lastrada', sets: 3 },
+          { name: 'Press de Hombros con Botellas/Mancuernas', sets: 3 },
+          { name: 'Fondos de Tríceps en Silla', sets: 3 }
+        ]
+      }
+    }
+  },
+  {
+    id: 'home_advanced_10w',
+    name: 'En Casa Avanzado (10 Semanas)',
+    description: 'Programa exigente de calistenia y peso corporal. Enfoque en fuerza e hipertrofia avanzada con alta intensidad.',
+    totalWeeks: 10,
+    daysPerWeek: 4,
+    workouts: {
+      1: {
+        name: 'Día 1: Empuje Intensivo',
+        description: 'Pecho, hombros y tríceps con alta intensidad',
+        exercises: [
+          { name: 'Flexiones Declinadas (Pies Elevados)', sets: 4 },
+          { name: 'Flexiones en Pica (Hombros)', sets: 4 },
+          { name: 'Flexiones de Brazo (Suelo)', sets: 4 },
+          { name: 'Flexiones Diamante (Suelo)', sets: 4 },
+          { name: 'Fondos de Tríceps en Silla', sets: 3 }
+        ]
+      },
+      2: {
+        name: 'Día 2: Tirón e Hipertrofia de Espalda',
+        description: 'Ejercicios intensos de espalda y flexores de codo',
+        exercises: [
+          { name: 'Dominadas en Barra de Puerta', sets: 4 },
+          { name: 'Remo con Mochila Lastrada', sets: 4 },
+          { name: 'Dominadas Supinas (Agarre Supino)', sets: 4 },
+          { name: 'Supermans (Extensión de Espalda en Suelo)', sets: 3 },
+          { name: 'Curl de Bíceps con Mochila Lastrada', sets: 3 }
+        ]
+      },
+      3: {
+        name: 'Día 3: Piernas de Acero',
+        description: 'Volumen y fuerza unilateral en el tren inferior',
+        exercises: [
+          { name: 'Sentadilla Búlgara en Silla', sets: 4 },
+          { name: 'Zancadas Dinámicas (Suelo)', sets: 4 },
+          { name: 'Sentadillas con Peso Corporal', sets: 4 },
+          { name: 'Puente de Glúteos (Suelo)', sets: 4 },
+          { name: 'Elevaciones de Talones de Pie (Gemelos)', sets: 4 }
+        ]
+      },
+      4: {
+        name: 'Día 4: Cuerpo Completo Híbrido',
+        description: 'Rutina avanzada combinando calistenia y peso',
+        exercises: [
+          { name: 'Dominadas en Barra de Puerta', sets: 3 },
+          { name: 'Flexiones Declinadas (Pies Elevados)', sets: 3 },
+          { name: 'Zancadas Dinámicas (Suelo)', sets: 3 },
+          { name: 'Flexiones en Pica (Hombros)', sets: 3 },
+          { name: 'Flexiones Diamante (Suelo)', sets: 3 }
+        ]
+      }
+    }
   }
 ];
 export const STRENGTH_PROGRAM = WORKOUT_PROGRAMS[0]; // Backward compatibility
