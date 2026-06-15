@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useDailyFoods, useAddFoodLog, useDeleteFoodLog, useUpdateFoodLog, useOpenFoodFactsSearch } from '../store/queries/nutritionQueries';
 import { useUserRecipes, useDeleteRecipe } from '../store/queries/recipeQueries';
 import { useCommunityFoods, useAddCommunityFood, useUpdateCommunityFood } from '../store/queries/communityFoodQueries';
@@ -13,9 +14,12 @@ import {
   Activity, Globe, Loader2, Edit2
 } from 'lucide-react';
 
+
 export default function NutritionPage() {
   const { currentUser } = useAuth();
   const fileInputRef = useRef(null);
+  const location = useLocation();
+  const navigate = useNavigate();
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -51,6 +55,7 @@ export default function NutritionPage() {
   const [baseFood, setBaseFood] = useState(null); // Stores base macros per 100g or 1g
   
   const [errors, setErrors] = useState({});
+  const isFirstRender = useRef(true);
 
   // Queries & Mutations
   const { data: userProfile } = useUserProfile();
@@ -66,6 +71,34 @@ export default function NutritionPage() {
   const addCommunityFoodMutation = useAddCommunityFood();
   const updateCommunityFoodMutation = useUpdateCommunityFood();
 
+  // Listen for scannedProduct in react-router location state
+  useEffect(() => {
+    if (location.state && location.state.scannedProduct) {
+      const product = location.state.scannedProduct;
+      setManualFood({
+        name: product.name || 'Desconocido',
+        cal: product.cal !== undefined && product.cal !== null ? String(product.cal) : '',
+        p: product.p !== undefined && product.p !== null ? String(product.p) : '',
+        c: product.c !== undefined && product.c !== null ? String(product.c) : '',
+        f: product.f !== undefined && product.f !== null ? String(product.f) : '',
+        grams: '100' // Default to standard 100g for barcode scanned products
+      });
+      setBaseFood({
+        cal: product.cal || 0,
+        p: product.p || 0,
+        c: product.c || 0,
+        f: product.f || 0
+      });
+      setEditingFoodId(null);
+      setIsManualOpen(true);
+
+      // Clear the scannedProduct state from location history to prevent form reopening on refresh
+      setTimeout(() => {
+        navigate(location.pathname, { replace: true, state: {} });
+      }, 0);
+    }
+  }, [location, navigate]);
+
   // Debounced search query effect
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -74,8 +107,12 @@ export default function NutritionPage() {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Reset form on date change
+  // Reset form on date change (skip initial render)
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
     handleCloseForm();
   }, [selectedDate]);
 
@@ -88,8 +125,7 @@ export default function NutritionPage() {
     ? communityFoods.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
     : [];
   
-  // Combine and deduplicate
-  const apiResults = [...communityResults, ...rawApiResults];
+
 
   // Targets from user Profile (or default fallbacks)
   const defaultTargets = { cal: 2000, p: 150, c: 220, f: 65 };

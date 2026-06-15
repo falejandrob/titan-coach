@@ -7,8 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // Import components
 import NutritionPage from '../../pages/NutritionPage';
 import AppLayout from '../../components/layout/AppLayout';
-import { AuthProvider, useAuth } from '../../context/AuthContext';
-import { useUserProfile } from '../../store/queries/userQueries';
+import { AuthProvider } from '../../context/AuthContext';
 import { recipeRepository } from '../../services/firestore/recipeRepository';
 import { communityFoodRepository } from '../../services/firestore/communityFoodRepository';
 
@@ -21,21 +20,9 @@ const mockUser = {
 };
 
 let currentUser = null;
-let mockDb = {
-  users: {},
-  food_logs: {},
-  recipes: {},
-  community_foods: []
-};
 
 function resetTestState() {
   currentUser = null;
-  mockDb = {
-    users: {},
-    food_logs: {},
-    recipes: {},
-    community_foods: []
-  };
 }
 
 // Mock Firestore

@@ -11,8 +11,6 @@ import NutritionPage from '../../pages/NutritionPage';
 import OnboardingForm from '../../features/onboarding/OnboardingForm';
 import AppLayout from '../../components/layout/AppLayout';
 import { AuthProvider } from '../../context/AuthContext';
-import { recipeRepository } from '../../services/firestore/recipeRepository';
-import { communityFoodRepository } from '../../services/firestore/communityFoodRepository';
 
 // Setup Mock DB & State
 const mockUser = {
@@ -22,21 +20,9 @@ const mockUser = {
 };
 
 let currentUser = null;
-let mockDb = {
-  users: {},
-  recipes: {},
-  community_foods: [],
-  food_logs: {}
-};
 
 function resetTestState() {
   currentUser = null;
-  mockDb = {
-    users: {},
-    recipes: {},
-    community_foods: [],
-    food_logs: {}
-  };
 }
 
 // Mock Firestore

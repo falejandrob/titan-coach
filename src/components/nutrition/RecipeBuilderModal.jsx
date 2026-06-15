@@ -31,7 +31,6 @@ export default function RecipeBuilderModal({ onClose, recipeToEdit }) {
     ? communityFoods.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
     : [];
     
-  const apiResults = [...communityResults, ...rawApiResults];
 
   const addIngredient = (food) => {
     const defaultGrams = 100;
