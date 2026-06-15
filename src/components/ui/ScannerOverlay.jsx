@@ -208,6 +208,7 @@ export function ScannerOverlay({ isOpen, onClose }) {
         p: data.protein || 0,
         c: data.carbs || 0,
         f: data.fat || 0,
+        grams: data.grams || 100,
         source: 'ai_scanner'
       });
 
@@ -449,7 +450,10 @@ export function ScannerOverlay({ isOpen, onClose }) {
                 <div className="w-16 h-16 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4 border border-emerald-500/50">
                   <Check size={32} />
                 </div>
-                <h3 className="text-xl font-bold text-white mb-1">{scannedData.name}</h3>
+                <h3 className="text-xl font-bold text-white mb-1">
+                  {scannedData.name} 
+                  {scannedData.grams && scanMode === 'ai' && <span className="text-sm text-gray-400 font-normal ml-2">({scannedData.grams}g estimados)</span>}
+                </h3>
                 <p className="text-sm text-blue-400 font-bold mb-6">
                   {scanMode === 'scanner' ? 'Cargando en tu diario...' : 'Guardado en tu diario'}
                 </p>

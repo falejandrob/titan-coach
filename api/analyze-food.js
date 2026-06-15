@@ -69,9 +69,11 @@ export default async function handler(req, res) {
     const genAI = new GoogleGenerativeAI(apiKey);
 
     const prompt = `Analiza esta imagen de comida. Eres un nutricionista experto. 
+    Estima el PESO TOTAL del plato en gramos y calcula los macronutrientes TOTALES para esa cantidad.
     Devuelve ESTRICTAMENTE un objeto JSON válido (sin bloques de código markdown, sin \`\`\`json) con estos campos exactos: 
     {
       "name": "Nombre corto del plato",
+      "grams": 0,
       "calories": 0,
       "protein": 0,
       "carbs": 0,
