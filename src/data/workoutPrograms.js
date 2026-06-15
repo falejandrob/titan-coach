@@ -2,7 +2,7 @@ export const WORKOUT_PROGRAMS = [
   {
     id: 'strength_push_pull_10w',
     name: 'Fuerza Push/Pull (10 Semanas)',
-    description: 'Entrenamiento de 4 días a la semana enfocado en empuje y tracción, ideal para ganancia de fuerza e hipertrofia usando máquinas del Fitness Park.',
+    description: 'Entrenamiento de 4 días a la semana enfocado en empuje y tracción, ideal para ganancia de fuerza e hipertrofia usando equipamiento de gimnasio.',
     totalWeeks: 10,
     daysPerWeek: 4,
     workouts: {

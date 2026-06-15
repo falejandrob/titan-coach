@@ -487,8 +487,8 @@ export default function DashboardPage() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div>
             <h1 className="text-2xl sm:text-4xl font-black text-white mb-2 flex items-center gap-3">
-              <Zap className="text-yellow-400 w-8 h-8" />
-              Fitness Park Log
+              <Dumbbell className="text-blue-500 w-8 h-8" />
+              Diario de Entrenamiento
             </h1>
             <p className="text-sm text-gray-400 font-medium">
               {localWorkout ? 'Entrenamiento activo' : 'Organizador de entrenamiento personalizado'}
@@ -536,10 +536,9 @@ export default function DashboardPage() {
 
             <div className="p-4 md:p-6 space-y-6 bg-black/40">
               {localWorkout.exercises.length === 0 ? (
-                <div className="text-center py-12 text-gray-500">
-                  <Sparkles className="mx-auto mb-3 text-blue-500/50 w-10 h-10 animate-pulse" />
-                  <p className="font-bold">No hay ejercicios en este entrenamiento.</p>
-                  <p className="text-sm mt-1">Usa "Añadir Ejercicio" para cargar una máquina del Fitness Park.</p>
+                <div className="text-center py-12 text-gray-500 border border-dashed border-white/5 rounded-2xl mx-4 sm:mx-0">
+                  <p className="font-bold text-sm">No hay ejercicios para hoy.</p>
+                  <p className="text-sm mt-1">Usa "Añadir Ejercicio" para cargar un ejercicio.</p>
                 </div>
               ) : (
                 localWorkout.exercises.map((rawEx, exIndex) => {
@@ -840,8 +839,7 @@ export default function DashboardPage() {
           <div className="bg-gradient-to-br from-gray-900 to-black border border-white/10 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden">
             <div className="p-6 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">
               <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                <Dumbbell className="text-blue-500" />
-                Máquinas del Fitness Park
+                <Dumbbell className="text-blue-500" /> Directorio de Ejercicios
               </h3>
               <button 
                 onClick={() => {

@@ -451,7 +451,7 @@ describe('E2E integration suite', () => {
         mockDb.users[mockUser.uid] = { profile: { name: 'Titán' }, hasPlan: true };
         renderApp(['/dashboard']);
         await waitFor(() => {
-          expect(screen.getByText('Fitness Park Log')).toBeInTheDocument();
+          expect(screen.getByText('Diario de Entrenamiento')).toBeInTheDocument();
         });
       });
 
@@ -1107,7 +1107,7 @@ describe('E2E integration suite', () => {
         mockDb.users[mockUser.uid] = { profile: { name: 'Titán' }, hasPlan: true };
         renderApp(['/dashboard']);
         await waitFor(() => {
-          expect(screen.getByText('Fitness Park Log')).toBeInTheDocument();
+          expect(screen.getByText('Diario de Entrenamiento')).toBeInTheDocument();
         });
         globalThis.__setTestUser(null);
         await waitFor(() => {
@@ -1120,7 +1120,7 @@ describe('E2E integration suite', () => {
         mockDb.users[mockUser.uid] = { profile: { name: 'Titán' }, hasPlan: true };
         renderApp(['/login']);
         await waitFor(() => {
-          expect(screen.getByText('Fitness Park Log')).toBeInTheDocument();
+          expect(screen.getByText('Diario de Entrenamiento')).toBeInTheDocument();
         });
       });
 
@@ -1129,7 +1129,7 @@ describe('E2E integration suite', () => {
         mockDb.users[mockUser.uid] = { profile: { name: 'Titán' }, hasPlan: true };
         renderApp(['/onboarding']);
         await waitFor(() => {
-          expect(screen.getByText('Fitness Park Log')).toBeInTheDocument();
+          expect(screen.getByText('Diario de Entrenamiento')).toBeInTheDocument();
         });
       });
 
@@ -1307,7 +1307,7 @@ describe('E2E integration suite', () => {
         };
         renderApp(['/dashboard']);
         await waitFor(() => {
-          expect(screen.getByText('No hay ejercicios en este entrenamiento.')).toBeInTheDocument();
+          expect(screen.getByText('No hay ejercicios para hoy.')).toBeInTheDocument();
         });
       });
 
@@ -1610,7 +1610,7 @@ describe('E2E integration suite', () => {
       fireEvent.click(screen.getByText('Comenzar'));
       
       await waitFor(() => {
-        expect(screen.getByText('Fitness Park Log')).toBeInTheDocument();
+        expect(screen.getByText('Diario de Entrenamiento')).toBeInTheDocument();
       });
     });
 
