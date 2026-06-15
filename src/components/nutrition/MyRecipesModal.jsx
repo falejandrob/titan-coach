@@ -1,9 +1,17 @@
-import React from 'react';
-import { X, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { BentoCard } from '../ui/BentoCard';
+import { Button } from '../ui/Button';
 
 export default function MyRecipesModal({ isOpen, onClose, recipes = [], onAddRecipe, onDeleteRecipe, onEditRecipe }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
   if (!isOpen) return null;
+
+  const totalPages = Math.ceil(recipes.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const currentRecipes = recipes.slice(startIndex, startIndex + itemsPerPage);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
@@ -26,7 +34,7 @@ export default function MyRecipesModal({ isOpen, onClose, recipes = [], onAddRec
               No tienes platos guardados todavía. Usa el creador de platos para guardar tus combinaciones favoritas.
             </p>
           ) : (
-            recipes.map((recipe) => {
+            currentRecipes.map((recipe) => {
               // Create ingredient list summary
               const ingredientNames = recipe.ingredients
                 ? recipe.ingredients.map(ing => ing.name).join(', ')
@@ -86,6 +94,35 @@ export default function MyRecipesModal({ isOpen, onClose, recipes = [], onAddRec
             })
           )}
         </div>
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10">
+            <Button 
+              variant="secondary" 
+              size="sm" 
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="flex items-center gap-1 px-3"
+            >
+              <ChevronLeft size={16} />
+              Anterior
+            </Button>
+            <span className="text-xs text-gray-500 font-medium">
+              Página {currentPage} de {totalPages}
+            </span>
+            <Button 
+              variant="secondary" 
+              size="sm" 
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="flex items-center gap-1 px-3"
+            >
+              Siguiente
+              <ChevronRight size={16} />
+            </Button>
+          </div>
+        )}
       </BentoCard>
     </div>
   );

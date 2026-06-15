@@ -576,36 +576,7 @@ export default function NutritionPage() {
                 <p className="text-xs text-gray-500 mt-2 flex items-center gap-1"><Globe size={12}/> No se encontraron resultados globales.</p>
               )}
 
-              {/* Saved Recipes */}
-              {!searchQuery && userRecipes.length > 0 && (
-                <div className="mt-6 pt-6 border-t border-white/5">
-                  <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                    Mis Platos Guardados
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {userRecipes.map(recipe => (
-                      <div key={recipe.id} className="bg-white/[0.02] border border-white/5 p-3 rounded-2xl hover:border-blue-500/30 transition-colors group cursor-pointer" onClick={() => handleAddRecipeToDiary(recipe)}>
-                        <div className="flex justify-between items-start mb-2">
-                          <p className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{recipe.name}</p>
-                          <button 
-                            onClick={(e) => handleDeleteRecipe(recipe.id, e)}
-                            className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                        <p className="text-xs text-gray-500 mb-2 truncate">
-                          {recipe.ingredients?.map(ing => `${ing.name} (${ing.grams}g)`).join(', ') || ''}
-                        </p>
-                        <div className="flex items-center justify-between text-xs font-medium">
-                          <span className="text-blue-400">{recipe.cal} kcal</span>
-                          <span className="text-gray-400">P:{recipe.p} C:{recipe.c} G:{recipe.f}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+
             </BentoCard>
 
             {/* Daily Foods List */}
