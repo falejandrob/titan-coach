@@ -396,8 +396,10 @@ describe('Adversarial & Boundary Verification Suite', () => {
       });
 
       // Change date
-      const dateInput = screen.getByDisplayValue(new Date().toISOString().split('T')[0]);
-      fireEvent.change(dateInput, { target: { value: '2026-06-15' } });
+      const currentDate = new Date().toISOString().split('T')[0];
+      const targetDate = currentDate === '2026-06-15' ? '2026-06-16' : '2026-06-15';
+      const dateInput = screen.getByDisplayValue(currentDate);
+      fireEvent.change(dateInput, { target: { value: targetDate } });
 
       await waitFor(() => {
         expect(screen.queryByDisplayValue('Manzana')).not.toBeInTheDocument();

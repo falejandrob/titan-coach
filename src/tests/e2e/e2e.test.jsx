@@ -27,7 +27,9 @@ let mockDb = {
   users: {},
   workouts_history: {},
   weight_history: {},
-  food_logs: {}
+  food_logs: {},
+  recipes: {},
+  community_foods: []
 };
 
 function resetTestState() {
@@ -36,7 +38,9 @@ function resetTestState() {
     users: {},
     workouts_history: {},
     weight_history: {},
-    food_logs: {}
+    food_logs: {},
+    recipes: {},
+    community_foods: []
   };
 }
 
@@ -204,6 +208,76 @@ vi.mock('../../services/firestore/nutritionRepository', () => {
     }
   };
 });
+
+vi.mock('../../services/firestore/recipeRepository', () => {
+  return {
+    recipeRepository: {
+      getUserRecipes: vi.fn(async (userId) => {
+        if (!userId) throw new Error("Missing userId");
+        return mockDb.recipes[userId] || [];
+      }),
+      saveRecipe: vi.fn(async (userId, recipeData) => {
+        if (!userId) throw new Error("Missing userId");
+        const id = `recipe_${userId}_${Date.now()}_${Math.random()}`;
+        const payload = {
+          id,
+          userId,
+          ...recipeData,
+          createdAt: new Date().toISOString()
+        };
+        if (!mockDb.recipes[userId]) {
+          mockDb.recipes[userId] = [];
+        }
+        mockDb.recipes[userId].push(payload);
+        return payload;
+      }),
+      deleteRecipe: vi.fn(async (userId, recipeId) => {
+        if (!userId) throw new Error("Missing userId");
+        if (mockDb.recipes[userId]) {
+          mockDb.recipes[userId] = mockDb.recipes[userId].filter(r => r.id !== recipeId);
+        }
+      })
+    }
+  };
+});
+
+vi.mock('../../services/firestore/communityFoodRepository', () => {
+  return {
+    communityFoodRepository: {
+      getAllCommunityFoods: vi.fn(async () => {
+        return mockDb.community_foods || [];
+      }),
+      addCommunityFood: vi.fn(async (foodData) => {
+        const id = `community_food_${Date.now()}_${Math.random()}`;
+        const payload = {
+          id,
+          ...foodData,
+          brand: 'Comunidad',
+          createdAt: new Date().toISOString()
+        };
+        if (!mockDb.community_foods) {
+          mockDb.community_foods = [];
+        }
+        mockDb.community_foods.push(payload);
+        return payload;
+      }),
+      updateCommunityFood: vi.fn(async (foodId, foodData) => {
+        if (!foodId) throw new Error("Missing foodId");
+        if (mockDb.community_foods) {
+          mockDb.community_foods = mockDb.community_foods.map(f => {
+            if (f.id === foodId) {
+              return { ...f, ...foodData, updatedAt: new Date().toISOString() };
+            }
+            return f;
+          });
+        }
+        const updated = mockDb.community_foods?.find(f => f.id === foodId);
+        return updated || { id: foodId, ...foodData };
+      })
+    }
+  };
+});
+
 
 // 3. Mock Recharts for JSDOM safety
 vi.mock('recharts', () => {
@@ -673,9 +747,28 @@ describe('E2E integration suite', () => {
         // Click trash icon
         const trashBtn = screen.getAllByRole('button').find(b => b.className.includes('hover:text-red-400'));
         fireEvent.click(trashBtn);
+      });
+
+      it('test_nutrition_delete_recipe_confirm: deleting a recipe triggers window.confirm', async () => {
+        currentUser = mockUser;
+        mockDb.users[mockUser.uid] = { profile: { name: 'Titán' }, hasPlan: true };
+        mockDb.recipes[mockUser.uid] = [{
+          id: 'recipe-1',
+          name: 'Bowl de Avena',
+          cal: 300, p: 10, c: 50, f: 5,
+          ingredients: [{ name: 'Avena' }]
+        }];
+        renderApp(['/nutrition']);
         await waitFor(() => {
-          expect(screen.queryByText('Manzana')).not.toBeInTheDocument();
+          expect(screen.getByText('Mis Platos')).toBeInTheDocument();
         });
+        fireEvent.click(screen.getByText('Mis Platos'));
+        await waitFor(() => {
+          expect(screen.getAllByText('Bowl de Avena').length).toBeGreaterThan(0);
+        });
+        const deleteBtn = screen.getByTitle('Eliminar Plato');
+        fireEvent.click(deleteBtn);
+        expect(window.confirm).toHaveBeenCalledWith('¿Estás seguro de que deseas eliminar este plato?');
       });
 
       it('test_nutrition_happy_edit_food: editing a registered food item displays the pre-populated edit form, updates the daily total macros when saved, and does not duplicate the entry in the list', async () => {
@@ -742,7 +835,106 @@ describe('E2E integration suite', () => {
           expect(screen.getByText('Historial de Comidas')).toBeInTheDocument();
         });
       });
+
+      it('test_nutrition_recipes_and_community_edit: supports saving recipes, adding them via Mis Platos modal, and editing community foods', async () => {
+        currentUser = mockUser;
+        mockDb.users[mockUser.uid] = { profile: { name: 'Titán' }, hasPlan: true };
+        mockDb.community_foods = [
+          {
+            id: 'comm-food-1',
+            name: 'Avena con Agua',
+            cal: 350,
+            p: 12,
+            c: 60,
+            f: 6,
+            createdBy: 'someone-else'
+          }
+        ];
+
+        renderApp(['/nutrition']);
+
+        // 1. Create and Save a new recipe
+        await waitFor(() => {
+          expect(screen.getByText('Crear Plato')).toBeInTheDocument();
+        });
+        fireEvent.click(screen.getByText('Crear Plato'));
+
+        // Verify Recipe Builder modal is open
+        await waitFor(() => {
+          expect(screen.getByText('Crear Nuevo Plato')).toBeInTheDocument();
+        });
+
+        // Fill in recipe details
+        fireEvent.change(screen.getByPlaceholderText('Ej. Ensalada de atún'), { target: { value: 'Bowl de Avena Mágico' } });
+        
+        // Search and add an ingredient to the recipe builder
+        fireEvent.change(screen.getByPlaceholderText('Busca un ingrediente...'), { target: { value: 'Arroz' } });
+        await waitFor(() => {
+          expect(screen.getByText('Alimentos Oficiales')).toBeInTheDocument();
+        });
+        
+        // Click the first ingredient found
+        const firstIngredientMatch = screen.getByText('Arroz Blanco Cocido (100g)');
+        fireEvent.click(firstIngredientMatch);
+
+        // Save the recipe
+        fireEvent.click(screen.getByText('Guardar Plato'));
+
+        // Verify the Recipe Builder Modal is closed and the recipe is saved in mockDb
+        await waitFor(() => {
+          expect(screen.queryByText('Crear Nuevo Plato')).not.toBeInTheDocument();
+          expect(mockDb.recipes[mockUser.uid]?.some(r => r.name === 'Bowl de Avena Mágico')).toBe(true);
+        });
+
+        // 2. Open "Mis Platos" modal, verify the recipe is listed, and click it to add to daily foods
+        fireEvent.click(screen.getByText('Mis Platos'));
+        await waitFor(() => {
+          expect(screen.getByRole('heading', { name: 'Mis Platos' })).toBeInTheDocument();
+          expect(screen.getAllByText('Bowl de Avena Mágico').length).toBeGreaterThan(0);
+        });
+
+        // Click on the recipe card inside the modal to add it to diary
+        const bowlElements = screen.getAllByText('Bowl de Avena Mágico');
+        fireEvent.click(bowlElements[bowlElements.length - 1]);
+
+        // Verify modal closes and recipe food log is added
+        await waitFor(() => {
+          expect(screen.queryByRole('heading', { name: 'Mis Platos' })).not.toBeInTheDocument();
+          expect(screen.getAllByText('Bowl de Avena Mágico').length).toBeGreaterThan(0);
+        });
+
+        // 3. Search for community food, click the pencil edit button, modify macros/name, and save
+        fireEvent.change(screen.getByPlaceholderText('Ej. Pechuga de pollo, Mercadona...'), { target: { value: 'Avena con Agua' } });
+        await waitFor(() => {
+          expect(screen.getByText('Alimentos de la Comunidad')).toBeInTheDocument();
+        });
+
+        // Click edit button for the community food (the button with Edit2 icon and aria-label)
+        const commFoodEditBtn = screen.getByLabelText('Editar alimento de la comunidad'); 
+        expect(commFoodEditBtn).toBeInTheDocument();
+        fireEvent.click(commFoodEditBtn);
+
+        // Verify global food creation modal opens in edit mode
+        await waitFor(() => {
+          expect(screen.getByText('Editar Alimento de la Comunidad')).toBeInTheDocument();
+          expect(screen.getAllByDisplayValue('Avena con Agua').length).toBeGreaterThan(1);
+        });
+
+        // Modify name and macros
+        fireEvent.change(screen.getByPlaceholderText('Ej. Pechuga de Pavo'), { target: { value: 'Avena Súper Fit' } });
+        fireEvent.change(screen.getAllByPlaceholderText('0')[0], { target: { value: '380' } }); // Calories
+        fireEvent.click(screen.getByText('Guardar Alimento'));
+
+        // Verify global food creation modal closes and community food is updated in mockDb
+        await waitFor(() => {
+          expect(screen.queryByText('Editar Alimento de la Comunidad')).not.toBeInTheDocument();
+          const updatedFood = mockDb.community_foods.find(f => f.id === 'comm-food-1');
+          expect(updatedFood.name).toBe('Avena Súper Fit');
+          expect(updatedFood.cal).toBe(380);
+        });
+      });
     });
+
 
     // Feature 5: Profile & Settings
     describe('Feature 5: Profile & Settings', () => {

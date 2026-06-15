@@ -19,6 +19,8 @@ export const recipeRepository = {
    */
   saveRecipe: async (userId, recipeData) => {
     if (!userId) throw new Error("Missing userId");
+    if (!recipeData) throw new Error("Missing recipeData");
+    if (!recipeData.name) throw new Error("Recipe name is required");
     const recipeId = `${userId}_${Date.now()}`;
     const ref = doc(db, 'recipes', recipeId);
     

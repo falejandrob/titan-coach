@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useDailyFoods, useAddFoodLog, useDeleteFoodLog, useUpdateFoodLog, useOpenFoodFactsSearch } from '../store/queries/nutritionQueries';
 import { useUserRecipes, useDeleteRecipe } from '../store/queries/recipeQueries';
-import { useCommunityFoods, useAddCommunityFood } from '../store/queries/communityFoodQueries';
+import { useCommunityFoods, useAddCommunityFood, useUpdateCommunityFood } from '../store/queries/communityFoodQueries';
 import { useUserProfile } from '../store/queries/userQueries';
 import RecipeBuilderModal from '../components/nutrition/RecipeBuilderModal';
+import MyRecipesModal from '../components/nutrition/MyRecipesModal';
 import { BentoCard } from '../components/ui/BentoCard';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +23,8 @@ export default function NutritionPage() {
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [isRecipeBuilderOpen, setIsRecipeBuilderOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
+  const [isMyRecipesOpen, setIsMyRecipesOpen] = useState(false);
+  const [editingCommunityFoodId, setEditingCommunityFoodId] = useState(null);
   
   // Manual Input State
   const [manualFood, setManualFood] = useState({
@@ -60,6 +63,7 @@ export default function NutritionPage() {
   
   const { data: communityFoods = [] } = useCommunityFoods();
   const addCommunityFoodMutation = useAddCommunityFood();
+  const updateCommunityFoodMutation = useUpdateCommunityFood();
 
   // Debounced search query effect
   useEffect(() => {
@@ -189,6 +193,21 @@ export default function NutritionPage() {
       f: '',
       grams: 100
     });
+    setEditingCommunityFoodId(null);
+    setGlobalErrors({});
+    setIsGlobalCreateOpen(true);
+  };
+
+  const handleEditCommunityFood = (food) => {
+    setGlobalFood({
+      name: food.name,
+      cal: food.cal || '',
+      p: food.p || '',
+      c: food.c || '',
+      f: food.f || '',
+      grams: 100
+    });
+    setEditingCommunityFoodId(food.id);
     setGlobalErrors({});
     setIsGlobalCreateOpen(true);
   };
@@ -207,20 +226,37 @@ export default function NutritionPage() {
       return;
     }
 
-    addCommunityFoodMutation.mutate({
+    const payload = {
       name: globalFood.name,
       cal: Number(globalFood.cal),
       p: Number(globalFood.p),
       c: Number(globalFood.c),
       f: Number(globalFood.f)
-    }, {
-      onSuccess: () => {
-        setIsGlobalCreateOpen(false);
-        setGlobalFood({ name: '', cal: '', p: '', c: '', f: '', grams: 100 });
-        setGlobalErrors({});
-        setSearchQuery('');
-      }
-    });
+    };
+
+    if (editingCommunityFoodId) {
+      updateCommunityFoodMutation.mutate({
+        foodId: editingCommunityFoodId,
+        foodData: payload
+      }, {
+        onSuccess: () => {
+          setIsGlobalCreateOpen(false);
+          setGlobalFood({ name: '', cal: '', p: '', c: '', f: '', grams: 100 });
+          setGlobalErrors({});
+          setSearchQuery('');
+          setEditingCommunityFoodId(null);
+        }
+      });
+    } else {
+      addCommunityFoodMutation.mutate(payload, {
+        onSuccess: () => {
+          setIsGlobalCreateOpen(false);
+          setGlobalFood({ name: '', cal: '', p: '', c: '', f: '', grams: 100 });
+          setGlobalErrors({});
+          setSearchQuery('');
+        }
+      });
+    }
   };
 
   const handleAddPreset = (food) => {
@@ -480,9 +516,16 @@ export default function NutritionPage() {
                               <span className="text-white">{food.cal}</span> kcal • P: <span className="text-white">{food.p}</span>g • C: <span className="text-white">{food.c}</span>g • G: <span className="text-white">{food.f}</span>g <span className="text-gray-600">(x 100g)</span>
                             </p>
                           </div>
-                          <div className="bg-blue-600/20 text-blue-400 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditCommunityFood(food);
+                            }}
+                            aria-label="Editar alimento de la comunidad"
+                            className="bg-blue-600/20 text-blue-400 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer hover:bg-blue-600/30 border-0"
+                          >
                             <Edit2 size={16} />
-                          </div>
+                          </button>
                         </div>
                       ))}
                     </>
@@ -613,6 +656,14 @@ export default function NutritionPage() {
                   <Button 
                     variant="secondary"
                     size="sm"
+                    onClick={() => setIsMyRecipesOpen(true)}
+                    className="flex items-center gap-1.5 border border-white/10"
+                  >
+                    Mis Platos
+                  </Button>
+                  <Button 
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setIsRecipeBuilderOpen(true)}
                     className="flex items-center gap-1.5 border border-white/10"
                   >
@@ -671,7 +722,7 @@ export default function NutritionPage() {
                         <input 
                           type="number" 
                           name="p"
-                          placeholder="Prot" 
+                          placeholder="Prot (g)" 
                           value={manualFood.p}
                           onChange={handleManualChange}
                           className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
@@ -685,7 +736,7 @@ export default function NutritionPage() {
                         <input 
                           type="number" 
                           name="c"
-                          placeholder="Carb" 
+                          placeholder="Carb (g)" 
                           value={manualFood.c}
                           onChange={handleManualChange}
                           className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
@@ -699,7 +750,7 @@ export default function NutritionPage() {
                         <input 
                           type="number" 
                           name="f"
-                          placeholder="Grasa" 
+                          placeholder="Grasa (g)" 
                           value={manualFood.f}
                           onChange={handleManualChange}
                           className="w-full bg-black border border-white/10 rounded-xl p-2.5 pr-8 text-xs text-white focus:border-blue-500 outline-none"
@@ -854,12 +905,21 @@ export default function NutritionPage() {
         <RecipeBuilderModal onClose={() => setIsRecipeBuilderOpen(false)} />
       )}
 
+      {/* My Recipes Modal */}
+      <MyRecipesModal 
+        isOpen={isMyRecipesOpen}
+        onClose={() => setIsMyRecipesOpen(false)}
+        recipes={userRecipes}
+        onAddRecipe={handleAddRecipeToDiary}
+        onDeleteRecipe={handleDeleteRecipe}
+      />
+
       {/* Global Food Database Creation Modal */}
       {isGlobalCreateOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <BentoCard className="w-full max-w-md p-6 relative">
             <h3 className="text-lg font-bold text-white mb-4">
-              Añadir Alimento a la Base de Datos Pública
+              {editingCommunityFoodId ? 'Editar Alimento de la Comunidad' : 'Añadir Alimento a la Base de Datos Pública'}
             </h3>
             
             <form onSubmit={handleSaveGlobal} className="space-y-4">
@@ -971,8 +1031,8 @@ export default function NutritionPage() {
                   size="sm"
                   type="submit"
                   className="bg-blue-600 hover:bg-blue-500 text-white font-bold"
-                  isLoading={addCommunityFoodMutation.isPending || addFoodMutation.isPending}
-                  disabled={addCommunityFoodMutation.isPending || addFoodMutation.isPending}
+                  isLoading={addCommunityFoodMutation.isPending || updateCommunityFoodMutation.isPending || addFoodMutation.isPending}
+                  disabled={addCommunityFoodMutation.isPending || updateCommunityFoodMutation.isPending || addFoodMutation.isPending}
                 >
                   Guardar Alimento
                 </Button>

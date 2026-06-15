@@ -25,5 +25,21 @@ export const communityFoodRepository = {
     };
     await setDoc(newRef, payload);
     return { id: newRef.id, ...payload };
+  },
+
+  /**
+   * Update or overwrite a food in the global community database
+   * @param {string} foodId
+   * @param {Object} foodData
+   */
+  updateCommunityFood: async (foodId, foodData) => {
+    if (!foodId) throw new Error("Missing foodId");
+    const ref = doc(db, 'community_foods', foodId);
+    const payload = {
+      ...foodData,
+      updatedAt: new Date().toISOString()
+    };
+    await setDoc(ref, payload, { merge: true });
+    return { id: foodId, ...payload };
   }
 };

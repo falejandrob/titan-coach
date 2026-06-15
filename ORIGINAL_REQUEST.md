@@ -38,3 +38,34 @@ Working directory: `C:\Users\faborjas\OneDrive - Indra\Documentos\Proyectos pers
 
 ### Fallback IA
 - [ ] `api/analyze-food.js` intenta iterativamente los modelos de la lista estricta proporcionada si el anterior falla.
+
+## Follow-up — 2026-06-15T08:50:10Z
+
+# Teamwork Project Prompt — Draft
+
+> Status: Launched
+> Goal: Craft prompt → get user approval → delegate to teamwork_preview
+
+**Descripción del Proyecto:** Arreglar el guardado de "Platos", crear un modal de "Mis Platos" para visualizarlos, y permitir la edición libre y sobreescritura de cualquier alimento global.
+
+Working directory: `C:\Users\faborjas\OneDrive - Indra\Documentos\Proyectos personales\titan-coach`
+
+## Requirements
+
+### R1. Guardado y Modal de "Mis Platos"
+El equipo debe investigar y arreglar la lógica de guardado de los Platos (`userRecipes` / `RecipeBuilderModal`) ya que actualmente no se guardan en la base de datos al crearlos. 
+Además, se debe crear un botón "Mis Platos" en la página principal de Nutrición. Al pulsarlo, debe abrir un Modal independiente donde se liste de forma atractiva todos los platos guardados por el usuario, permitiendo añadirlos al diario con un solo clic.
+
+### R2. Edición Global de Alimentos
+Se debe añadir un mecanismo en la UI (por ejemplo, un icono de lápiz) en los resultados de búsqueda de la sección "Alimentos de la Comunidad". Al interactuar con él, se abre un formulario para modificar los macros o el nombre del alimento. Al guardar, el alimento se sobrescribe en la colección global `community_foods`, reflejando los cambios para todos los usuarios. No habrá restricciones de roles ni permisos.
+
+## Acceptance Criteria
+
+### Platos Guardados
+- [ ] Crear un plato lo guarda correctamente en la colección de Firebase del usuario.
+- [ ] Existe un botón "Mis Platos" que abre un modal con la lista de platos guardados.
+- [ ] Seleccionar un plato desde el modal lo añade correctamente al diario de ese día.
+
+### Edición Comunitaria
+- [ ] Existe un botón/ícono de "Editar" junto a cada alimento de la comunidad en los resultados de búsqueda.
+- [ ] Al guardar la edición, los datos se sobrescriben en Firestore y la UI refleja los nuevos macros para todos.

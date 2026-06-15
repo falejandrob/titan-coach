@@ -17,7 +17,12 @@ export function useSaveRecipe() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (recipeData) => recipeRepository.saveRecipe(currentUser.uid, recipeData),
+    mutationFn: (recipeData) => {
+      if (!currentUser?.uid) {
+        throw new Error("No user authenticated");
+      }
+      return recipeRepository.saveRecipe(currentUser.uid, recipeData);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['recipes', currentUser?.uid] });
     }

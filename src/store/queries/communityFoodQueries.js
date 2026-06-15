@@ -24,3 +24,14 @@ export function useAddCommunityFood() {
     }
   });
 }
+
+export function useUpdateCommunityFood() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ foodId, foodData }) => communityFoodRepository.updateCommunityFood(foodId, foodData),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community_foods'] });
+    }
+  });
+}
