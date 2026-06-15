@@ -22,6 +22,7 @@ export default function NutritionPage() {
   const [editingFoodId, setEditingFoodId] = useState(null);
   const [isManualOpen, setIsManualOpen] = useState(false);
   const [isRecipeBuilderOpen, setIsRecipeBuilderOpen] = useState(false);
+  const [editingRecipe, setEditingRecipe] = useState(null);
   const [isScanning, setIsScanning] = useState(false);
   const [isMyRecipesOpen, setIsMyRecipesOpen] = useState(false);
   const [editingCommunityFoodId, setEditingCommunityFoodId] = useState(null);
@@ -664,7 +665,10 @@ export default function NutritionPage() {
                   <Button 
                     variant="secondary"
                     size="sm"
-                    onClick={() => setIsRecipeBuilderOpen(true)}
+                    onClick={() => {
+                      setEditingRecipe(null);
+                      setIsRecipeBuilderOpen(true);
+                    }}
                     className="flex items-center gap-1.5 border border-white/10"
                   >
                     Crear Plato
@@ -902,7 +906,13 @@ export default function NutritionPage() {
       
       {/* Recipe Builder Modal */}
       {isRecipeBuilderOpen && (
-        <RecipeBuilderModal onClose={() => setIsRecipeBuilderOpen(false)} />
+        <RecipeBuilderModal 
+          onClose={() => {
+            setIsRecipeBuilderOpen(false);
+            setEditingRecipe(null);
+          }} 
+          recipeToEdit={editingRecipe}
+        />
       )}
 
       {/* My Recipes Modal */}
@@ -912,6 +922,11 @@ export default function NutritionPage() {
         recipes={userRecipes}
         onAddRecipe={handleAddRecipeToDiary}
         onDeleteRecipe={handleDeleteRecipe}
+        onEditRecipe={(recipe) => {
+          setIsMyRecipesOpen(false);
+          setEditingRecipe(recipe);
+          setIsRecipeBuilderOpen(true);
+        }}
       />
 
       {/* Global Food Database Creation Modal */}

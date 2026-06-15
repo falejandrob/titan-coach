@@ -3,16 +3,17 @@ import { Search, Plus, Trash2, X, ChevronRight } from 'lucide-react';
 import { BentoCard } from '../ui/BentoCard';
 import { Button } from '../ui/Button';
 import { useOpenFoodFactsSearch } from '../../store/queries/nutritionQueries';
-import { useSaveRecipe } from '../../store/queries/recipeQueries';
+import { useSaveRecipe, useUpdateRecipe } from '../../store/queries/recipeQueries';
 import { useCommunityFoods } from '../../store/queries/communityFoodQueries';
 
-export default function RecipeBuilderModal({ onClose }) {
-  const [recipeName, setRecipeName] = useState('');
-  const [ingredients, setIngredients] = useState([]);
+export default function RecipeBuilderModal({ onClose, recipeToEdit }) {
+  const [recipeName, setRecipeName] = useState(recipeToEdit?.name || '');
+  const [ingredients, setIngredients] = useState(recipeToEdit?.ingredients || []);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   
   const saveRecipeMutation = useSaveRecipe();
+  const updateRecipeMutation = useUpdateRecipe();
   
   // Debounced search
   useEffect(() => {
@@ -68,18 +69,27 @@ export default function RecipeBuilderModal({ onClose }) {
   const handleSaveRecipe = () => {
     if (!recipeName.trim() || ingredients.length === 0) return;
     
-    saveRecipeMutation.mutate({
+    const payload = {
       name: recipeName,
       ingredients,
       cal: Math.round(totals.cal),
       p: Math.round(totals.p),
       c: Math.round(totals.c),
       f: Math.round(totals.f)
-    }, {
-      onSuccess: () => {
-        onClose();
-      }
-    });
+    };
+
+    if (recipeToEdit?.id) {
+      updateRecipeMutation.mutate({
+        recipeId: recipeToEdit.id,
+        recipeData: payload
+      }, {
+        onSuccess: () => onClose()
+      });
+    } else {
+      saveRecipeMutation.mutate(payload, {
+        onSuccess: () => onClose()
+      });
+    }
   };
 
   return (
@@ -87,7 +97,7 @@ export default function RecipeBuilderModal({ onClose }) {
       <BentoCard className="w-full max-w-2xl max-h-[90vh] flex flex-col p-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-white">Crear Nuevo Plato</h2>
+          <h2 className="text-xl font-bold text-white">{recipeToEdit ? 'Editar Plato' : 'Crear Nuevo Plato'}</h2>
           <button onClick={onClose} className="p-2 text-gray-400 hover:text-white rounded-full hover:bg-white/10 transition-colors">
             <X size={20} />
           </button>
@@ -237,11 +247,11 @@ export default function RecipeBuilderModal({ onClose }) {
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
           <Button 
             onClick={handleSaveRecipe} 
-            disabled={!recipeName.trim() || ingredients.length === 0 || saveRecipeMutation.isPending}
-            isLoading={saveRecipeMutation.isPending}
+            disabled={!recipeName.trim() || ingredients.length === 0 || saveRecipeMutation.isPending || updateRecipeMutation.isPending}
+            isLoading={saveRecipeMutation.isPending || updateRecipeMutation.isPending}
             className="bg-blue-600 hover:bg-blue-500 text-white font-bold"
           >
-            Guardar Plato
+            {recipeToEdit ? 'Actualizar Plato' : 'Guardar Plato'}
           </Button>
         </div>
       </BentoCard>

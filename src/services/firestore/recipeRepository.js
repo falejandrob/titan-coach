@@ -35,6 +35,35 @@ export const recipeRepository = {
   },
 
   /**
+   * Updates an existing recipe/meal
+   * @param {string} userId
+   * @param {string} recipeId
+   * @param {Object} recipeData - { name, ingredients, cal, p, c, f }
+   */
+  updateRecipe: async (userId, recipeId, recipeData) => {
+    if (!userId) throw new Error("Missing userId");
+    if (!recipeId) throw new Error("Missing recipeId");
+    if (!recipeData) throw new Error("Missing recipeData");
+    if (!recipeData.name) throw new Error("Recipe name is required");
+    
+    const ref = doc(db, 'recipes', recipeId);
+    
+    // Verify ownership
+    const snap = await getDoc(ref);
+    if (!snap.exists() || snap.data().userId !== userId) {
+      throw new Error("Unauthorized or recipe not found");
+    }
+
+    const payload = {
+      ...recipeData,
+      updatedAt: new Date().toISOString()
+    };
+    
+    await setDoc(ref, payload, { merge: true });
+    return { id: recipeId, ...payload };
+  },
+
+  /**
    * Deletes a recipe
    */
   deleteRecipe: async (userId, recipeId) => {

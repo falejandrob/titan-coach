@@ -40,3 +40,20 @@ export function useDeleteRecipe() {
     }
   });
 }
+
+export function useUpdateRecipe() {
+  const { currentUser } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ recipeId, recipeData }) => {
+      if (!currentUser?.uid) {
+        throw new Error("No user authenticated");
+      }
+      return recipeRepository.updateRecipe(currentUser.uid, recipeId, recipeData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recipes', currentUser?.uid] });
+    }
+  });
+}
